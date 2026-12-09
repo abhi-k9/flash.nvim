@@ -45,9 +45,8 @@ local defaults = {
     -- a jump label can be used. It's NOT recommended to set this,
     -- unless you know what you're doing
     trigger = "",
-    -- max pattern length. If the pattern length is equal to this
-    -- labels will no longer be skipped. When it exceeds this length
-    -- it will either end in a jump or terminate the search
+    -- Maximum number of characters in the pattern. At this length, all
+    -- labels become available. Typing another character ends the search.
     max_length = false, ---@type number|false
   },
   jump = {
@@ -91,7 +90,7 @@ local defaults = {
     reuse = "lowercase", ---@type "lowercase" | "all" | "none"
     -- for the current window, label targets closer to the cursor first
     distance = true,
-    -- minimum pattern length to show labels
+    -- Minimum number of characters to type before showing labels.
     -- Ignored for custom labelers.
     min_pattern_length = 0,
     -- Enable this to use rainbow colors to highlight labels
@@ -186,7 +185,7 @@ local defaults = {
       -- by default all keymaps are enabled, but you can disable some of them,
       -- by removing them from the list.
       -- If you rather use another key, you can map them
-      -- to something else, e.g., { [";"] = "L", [","] = H }
+      -- to something else, e.g., { "f", "F", "t", "T", [";"] = "L", [","] = "H" }
       keys = { "f", "F", "t", "T", ";", "," },
       ---@alias Flash.CharActions table<string, "next" | "prev" | "right" | "left">
       -- The direction for `prev` and `next` is determined by the motion.
@@ -225,6 +224,7 @@ local defaults = {
       },
     },
     treesitter_search = {
+      -- Select the node, or use "start" or "end" to jump to a boundary.
       jump = { pos = "range" },
       search = { multi_window = true, wrap = true, incremental = false },
       remote_op = { restore = true },
