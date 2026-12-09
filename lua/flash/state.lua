@@ -31,6 +31,7 @@ local Util = require("flash.util")
 ---@field opts Flash.State.Config
 ---@field labeler fun(matches:Flash.Match[], state:Flash.State)
 ---@field visible boolean
+---@field cmdline? string Last command line handled by CmdlineChanged
 ---@field matcher fun(win: window, state:Flash.State): Flash.Matcher
 ---@field matchers Flash.Matcher[]
 ---@field restore_windows? fun()
@@ -52,7 +53,9 @@ function M.setup()
   vim.api.nvim_set_decoration_provider(ns, {
     on_start = function()
       for state in pairs(M._states) do
-        if state.visible then
+        -- Incsearch can scroll and redraw before CmdlineChanged gets the new
+        -- key. Keep the displayed labels available until it checks for a jump.
+        if state.visible and (state.cmdline == nil or state.cmdline == vim.fn.getcmdline()) then
           local ok, err = pcall(state.update, state)
           if not ok then
             vim.schedule(function()

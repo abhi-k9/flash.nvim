@@ -47,6 +47,7 @@ function M.update(check_jump)
   end
 
   local pattern = vim.fn.getcmdline()
+  M.state.cmdline = pattern
 
   -- when doing // or ??, get the pattern from the search register
   -- See :h search-commands
@@ -55,13 +56,10 @@ function M.update(check_jump)
   end
   M.state:update({ pattern = pattern, check_jump = check_jump })
 
-  -- Since Neovim 0.12 the incsearch redraw fires before CmdlineChanged
-  -- No redraw is triggered until the next key input, leaving outdated labels
-  -- This forces a redraw to realign the labels
-  if vim.api.nvim__redraw then
+  -- Neovim 0.12 redraws incsearch before CmdlineChanged. Flush the new labels
+  -- while the user is still deciding which one to type.
+  if vim.fn.has("nvim-0.12") == 1 then
     vim.api.nvim__redraw({ flush = true })
-  else
-    vim.cmd("redraw")
   end
 end
 
@@ -75,6 +73,7 @@ function M.start()
       incremental = vim.go.incsearch,
     },
   })
+  M.state.cmdline = vim.fn.getcmdline()
   if M.op then
     M.state.opts.search.multi_window = false
   end
