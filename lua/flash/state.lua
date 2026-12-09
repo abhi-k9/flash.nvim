@@ -305,8 +305,12 @@ function M:_update()
   for win, matches in pairs(fold_matches) do
     if matches then
       vim.api.nvim_win_call(win, function()
+        local row, fold
         for _, match in ipairs(matches) do
-          local fold = vim.fn.foldclosed(match.pos[1])
+          if row ~= match.pos[1] then
+            row = match.pos[1]
+            fold = vim.fn.foldclosed(row)
+          end
           match.fold = fold ~= -1 and fold or nil
         end
       end)

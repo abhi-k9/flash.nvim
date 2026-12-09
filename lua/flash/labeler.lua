@@ -105,7 +105,7 @@ function M:filter()
   local target = self.state.target
 
   local from = vim.api.nvim_win_get_cursor(self.state.win)
-  ---@type table<number, boolean>
+  ---@type table<number, table<number, boolean>>
   local folds = {}
 
   -- only label visible matches
@@ -115,13 +115,11 @@ function M:filter()
       and not self.state.opts.label.current
       and match.win == self.state.win
 
-    -- Only label the first match in each fold
+    -- Fold start lines are local to each window.
     if not skip and match.fold then
-      if folds[match.fold] then
-        skip = true
-      else
-        folds[match.fold] = true
-      end
+      folds[match.win] = folds[match.win] or {}
+      skip = folds[match.win][match.fold]
+      folds[match.win][match.fold] = true
     end
 
     if not skip then
