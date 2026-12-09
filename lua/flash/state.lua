@@ -13,8 +13,8 @@ local Search = require("flash.search")
 local Util = require("flash.util")
 
 ---@class Flash.State.Config: Flash.Config
----@field matcher? fun(win: window, state:Flash.State, pos: {from:Pos, to:Pos}): Flash.Match[]
----@field filter? fun(matches:Flash.Match[], state:Flash.State): Flash.Match[]
+---@field matcher? Flash.MatcherFn
+---@field filter? fun(matches:Flash.MatchInput[], state:Flash.State): Flash.MatchInput[]? Called before positions are normalized.
 ---@field pattern? string
 ---@field labeler? fun(matches:Flash.Match[], state:Flash.State)
 ---@field actions? table<string, string|false|fun(state:Flash.State, char:string):boolean?>
@@ -23,8 +23,7 @@ local Util = require("flash.util")
 ---@field win window
 ---@field wins window[]
 ---@field cache Flash.Cache
----@field pos Pos
----@field view any
+---@field pos Pos Cursor position captured when this window became the search origin.
 ---@field results Flash.Match[]
 ---@field target? Flash.Match
 ---@field pattern Flash.Pattern
@@ -33,7 +32,7 @@ local Util = require("flash.util")
 ---@field visible boolean
 ---@field cmdline? string Last command line handled by CmdlineChanged
 ---@field matcher fun(win: window, state:Flash.State): Flash.Matcher
----@field matchers Flash.Matcher[]
+---@field matchers table<window, Flash.Matcher>
 ---@field restore_windows? fun()
 ---@field rainbow? Flash.Rainbow
 ---@field ns number
@@ -225,7 +224,7 @@ function M:check_jump(pattern)
 end
 
 ---@param opts? {pattern:string, force:boolean, check_jump:boolean}
----@return boolean? abort `true` if the search was aborted
+---@return boolean? jumped True when the new input selected a displayed label.
 function M:update(opts)
   opts = opts or {}
 
@@ -263,16 +262,15 @@ function M:show()
 end
 
 function M:_update()
-  -- This is needed because we trigger searches during redraw.
-  -- We need to save the state of the incsearch so that current match
-  -- will still be displayed correctly.
+  -- Flash's own searches overwrite Neovim's last match bounds. Preserve them
+  -- across the update so incsearch can highlight its current match on redraw.
   if M.is_search() then
     Hacks.save_incsearch_state()
   end
 
   self.results = {}
   local done = {} ---@type table<string, boolean>
-  ---@type Flash.Matcher[]
+  ---@type table<window, Flash.Matcher>
   local matchers = {}
   for _, win in ipairs(self.wins) do
     local buf = vim.api.nvim_win_get_buf(win)
@@ -288,6 +286,8 @@ function M:_update()
   end
   self.matchers = matchers
 
+  -- foldclosed() reads the current window. Enter each folding window once
+  -- and reuse the result for adjacent matches on the same row.
   ---@type table<window, Flash.Match[]|false>
   local fold_matches = {}
   for _, match in ipairs(self.results) do
@@ -328,9 +328,8 @@ function M:_update()
 end
 
 function M:update_target()
-  -- set target to next match.
-  -- When not using incremental search,
-  -- we need to set the target to the previous match
+  -- Prefer the configured direction. With a fixed viewport, try the opposite
+  -- direction if the first candidate is off screen.
   self.target = self:find({
     pos = self.pos,
     count = vim.v.count1,
@@ -342,8 +341,7 @@ function M:update_target()
   end
 
   if self.opts.search.incremental then
-    -- only update cursor if the target is not visible
-    -- and we are not activated
+    -- Native incsearch moves its own cursor.
     if self.target and not self.is_search() then
       vim.api.nvim_win_set_cursor(self.win, self.target.pos)
     end

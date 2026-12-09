@@ -12,6 +12,7 @@ local M = {}
 ---@param win number
 ---@param pos? Pos
 ---@param linewise? table<string, boolean>
+---@return Flash.Match.TS[] matches Inner nodes precede their parents within each tree.
 function M.get_nodes(win, pos, linewise)
   local buf = vim.api.nvim_win_get_buf(win)
   local line_count = vim.api.nvim_buf_line_count(buf)
@@ -48,7 +49,8 @@ function M.get_nodes(win, pos, linewise)
     end)
   end
 
-  -- convert ranges to matches
+  -- Treesitter uses zero-based rows and an exclusive end. Flash uses cursor
+  -- coordinates (one-based rows, zero-based byte columns) and an inclusive end.
   ---@type Flash.Match.TS[]
   local ret = {}
   local first = true
@@ -89,7 +91,8 @@ function M.get_nodes(win, pos, linewise)
       done[id] = match
       ret[#ret + 1] = match
     end
-    -- A parent and child can share one range and therefore one label.
+    -- A parent and child can share one label. Keep the first node and honor
+    -- linewise selection if either node type requests it for this range.
     if linewise and linewise[node:type()] then
       done[id].linewise = true
     end

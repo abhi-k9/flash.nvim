@@ -5,6 +5,7 @@ local Util = require("flash.util")
 ---@class Flash.State.Window
 ---@field win number
 ---@field buf number
+---@field cursor number[] Cursor position when the window was last checked.
 ---@field topline number
 ---@field botline number
 ---@field changedtick number
@@ -12,7 +13,7 @@ local Util = require("flash.util")
 ---@class Flash.Cache
 ---@field state Flash.State
 ---@field pattern Flash.Pattern
----@field wins Flash.State.Window[]
+---@field wins table<window, Flash.State.Window> Most recent snapshot for each window ID.
 local M = {}
 M.__index = M
 
@@ -69,6 +70,7 @@ function M:update()
 end
 
 ---@param win window
+---@return {matches: Flash.Match[]}? result
 function M:get_state(win)
   local window = self:get(win)
   if not window then
@@ -101,7 +103,7 @@ function M:get_state(win)
 end
 
 ---@param win window
----@return Flash.State.Window
+---@return Flash.State.Window?
 function M:get(win)
   return self.wins[win]
 end
@@ -137,6 +139,8 @@ function M:_update_wins()
   end
 end
 
+-- Match results are keyed by the snapshot table itself. Replace it only when
+-- the view, buffer contents, or cursor changes so an unchanged view can reuse its matches.
 ---@param win window
 function M:_dirty(win)
   local info = vim.fn.getwininfo(win)[1]

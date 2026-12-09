@@ -61,7 +61,7 @@ end
 ---@return Flash.Match?
 function M.remote_op(match, state, register)
   Util.exit()
-  -- schedule this so that the  active operator is properly cancelled
+  -- Wait for the original operator to cancel before selecting in the destination.
   vim.schedule(function()
     if not vim.api.nvim_win_is_valid(match.win) then
       return
@@ -95,9 +95,6 @@ function M.remote_op(match, state, register)
         from = vim.api.nvim_buf_get_mark(0, "<")
         to = vim.api.nvim_buf_get_mark(0, ">")
       end
-
-      -- vim.api.nvim_buf_set_mark(0, "[", from[1], from[2], {})
-      -- vim.api.nvim_buf_set_mark(0, "]", to[1], to[2], {})
 
       -- select the range for the operator
       vim.api.nvim_win_set_cursor(0, from)
