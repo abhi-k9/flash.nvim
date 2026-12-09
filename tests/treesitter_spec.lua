@@ -33,3 +33,65 @@ describe("treesitter ranges", function()
     end)
   end
 end)
+
+describe("Treesitter selection modes", function()
+  local child = require("mini.test").new_child_neovim()
+  local func = { "  local function demo(value)", "    return value", "  end" }
+
+  before_each(function()
+    child.start()
+    child.api.nvim_ui_attach(60, 16, { rgb = true })
+    child.lua("vim.opt.rtp:prepend(...)", { vim.fn.getcwd() })
+    child.lua([[
+      local flash = require("flash")
+      flash.setup({ treesitter = { linewise = { function_declaration = true } } })
+      vim.keymap.set({ "n", "x", "o" }, "S", function() flash.treesitter() end)
+      vim.keymap.set({ "n", "x", "o" }, "R", function() flash.treesitter_search() end)
+      vim.bo.filetype = "lua"
+    ]])
+    child.api.nvim_buf_set_lines(0, 0, -1, false, { "if enabled then", unpack(func) })
+    child.api.nvim_buf_set_lines(0, -1, -1, false, { "end", "-- paste here" })
+    child.api.nvim_win_set_cursor(0, { 2, 17 })
+  end)
+
+  after_each(child.stop)
+
+  it("yanks and pastes a function with its first line indented", function()
+    child.type_keys("yS;<CR>")
+    assert.same("V", child.fn.getregtype('"'))
+    assert.same(func, child.fn.getreg('"', 1, true))
+    child.type_keys("Gp")
+    assert.same(func, child.api.nvim_buf_get_lines(0, 6, -1, false))
+  end)
+
+  it("shrinks from a linewise function to a characterwise identifier", function()
+    child.type_keys("S;,<CR>y")
+    assert.same("v", child.fn.getregtype('"'))
+    assert.same("demo", child.fn.getreg('"'))
+  end)
+
+  it("keeps functions characterwise with the default options", function()
+    child.lua('require("flash").setup({})')
+    child.type_keys("yS;<CR>")
+    assert.same("v", child.fn.getregtype('"'))
+    assert.same(vim.trim(func[1]), child.fn.getreg('"', 1, true)[1])
+  end)
+
+  it("yanks a linewise Treesitter search result from another window", function()
+    child.cmd("new")
+    local origin = child.api.nvim_get_current_win()
+    child.type_keys("yRdem")
+    local label = child.lua([[
+      for _, match in ipairs(require("flash.repeat")._states["treesitter-search"].results) do
+        if match.node and match.node:type() == "function_declaration" then
+          return match.label
+        end
+      end
+    ]])
+    assert.is_string(label)
+    child.type_keys(label)
+    assert.same("V", child.fn.getregtype('"'))
+    assert.same(func, child.fn.getreg('"', 1, true))
+    assert.same(origin, child.api.nvim_get_current_win())
+  end)
+end)

@@ -11,7 +11,8 @@ local M = {}
 
 ---@param win number
 ---@param pos? Pos
-function M.get_nodes(win, pos)
+---@param linewise? table<string, boolean>
+function M.get_nodes(win, pos, linewise)
   local buf = vim.api.nvim_win_get_buf(win)
   local line_count = vim.api.nvim_buf_line_count(buf)
   pos = pos or Pos()
@@ -51,7 +52,7 @@ function M.get_nodes(win, pos)
   ---@type Flash.Match.TS[]
   local ret = {}
   local first = true
-  ---@type table<string,boolean>
+  ---@type table<string, Flash.Match.TS>
   local done = {}
   for _, node in ipairs(nodes) do
     local range = { node:range() }
@@ -85,8 +86,12 @@ function M.get_nodes(win, pos)
     end
     local id = table.concat({ match.pos[1], match.pos[2], match.end_pos[1], match.end_pos[2] }, ":")
     if not done[id] then
-      done[id] = true
+      done[id] = match
       ret[#ret + 1] = match
+    end
+    -- A parent and child can share one range and therefore one label.
+    if linewise and linewise[node:type()] then
+      done[id].linewise = true
     end
   end
 
@@ -103,7 +108,7 @@ end
 ---@param state Flash.State
 function M.matcher(win, state)
   local labels = state:labels()
-  local ret = M.get_nodes(win, state.pos)
+  local ret = M.get_nodes(win, state.pos, state.opts.treesitter.linewise)
 
   for i = 1, #ret do
     ret[i].label = table.remove(labels, 1)
@@ -169,7 +174,7 @@ function M.search(opts)
         -- don't add labels to the search results
         m.label = false
         table.insert(matches, m)
-        for _, n in ipairs(M.get_nodes(win, m.pos)) do
+        for _, n in ipairs(M.get_nodes(win, m.pos, _state.opts.treesitter.linewise)) do
           -- don't highlight treesitter nodes. Use labels only
           n.highlight = false
           table.insert(matches, n)

@@ -9,6 +9,10 @@ local M = {}
 local defaults = {
   -- labels = "abcdefghijklmnopqrstuvwxyz",
   labels = "asdfghjklqwertyuiopzxcvbnm",
+  treesitter = {
+    -- Select whole lines for these parser node types in Treesitter range jumps.
+    linewise = {}, ---@type table<string, boolean>
+  },
   search = {
     -- search/jump in all windows
     multi_window = true,

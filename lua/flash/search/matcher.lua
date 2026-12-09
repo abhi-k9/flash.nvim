@@ -7,6 +7,7 @@ local Pos = require("flash.search.pos")
 ---@field label? string|false -- set to false to disable label
 ---@field highlight? boolean
 ---@field fold? number
+---@field linewise? boolean Select complete lines when jumping to this range
 
 ---@alias Flash.Match.Find {forward?:boolean, wrap?:boolean, count?:number, pos?: Pos, match?:Flash.Match, current?:boolean}
 
