@@ -39,9 +39,11 @@ function M:update()
   end
 
   local win = vim.api.nvim_get_current_win()
-  -- keep current target when focus shifts to a floating UI (cmdline popup, completion menu)
+  -- Command-line UI windows can temporarily take focus during incsearch.
   if
-    self.state.win
+    self.state.cmdline ~= nil
+    and self.state.win ~= win
+    and self.state.win
     and vim.api.nvim_win_is_valid(self.state.win)
     and vim.api.nvim_win_get_config(self.state.win).relative == ""
     and vim.api.nvim_win_get_config(win).relative ~= ""

@@ -7,6 +7,10 @@ local M = {}
 ---@param state Flash.State
 ---@return Flash.Match?
 function M.jump(match, state)
+  -- A command-line label can outlive its window until the scheduled jump.
+  if not vim.api.nvim_win_is_valid(match.win) then
+    return
+  end
   local register = vim.v.register
   -- add to jump list
   if state.opts.jump.jumplist then
@@ -24,10 +28,6 @@ function M.jump(match, state)
 
   -- change window if needed
   if match.win ~= vim.api.nvim_get_current_win() then
-    -- bail if the match's window was closed before the jump fired
-    if not vim.api.nvim_win_is_valid(match.win) then
-      return
-    end
     if is_visual then
       -- cancel visual mode in the current window,
       -- to avoid issues with the remote window
@@ -54,8 +54,7 @@ function M.fix_selection()
   end)
 end
 
--- Remote operator pending mode.Cancel the operator and
--- re-trigger the operator in the remote window.
+-- Cancel the pending operator and re-trigger it in the remote window.
 ---@param match Flash.Match
 ---@param state Flash.State
 ---@param register string
