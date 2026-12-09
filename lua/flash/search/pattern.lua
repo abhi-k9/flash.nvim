@@ -2,6 +2,7 @@ local Util = require("flash.util")
 
 ---@class Flash.Pattern
 ---@field pattern string
+---@field length number Number of characters in the input, including the trigger
 ---@field search string
 ---@field skip string
 ---@field trigger string
@@ -40,12 +41,13 @@ end
 function M:set(pattern)
   if pattern ~= self.pattern then
     self.pattern = pattern
+    self.length = vim.fn.strchars(pattern)
     if pattern == "" then
       self.search = ""
       self.skip = ""
     else
-      if self.trigger ~= "" and pattern:sub(-1) == self.trigger then
-        pattern = pattern:sub(1, -2)
+      if self.trigger ~= "" and vim.endswith(pattern, self.trigger) then
+        pattern = pattern:sub(1, -#self.trigger - 1)
       end
       self.search, self.skip = M._get(pattern, self.mode)
     end
@@ -57,7 +59,7 @@ end
 ---@param char string
 function M:extend(char)
   if char == Util.BS then
-    return self.pattern:sub(1, -2)
+    return vim.fn.strcharpart(self.pattern, 0, self.length - 1)
   end
   return self.pattern .. char
 end

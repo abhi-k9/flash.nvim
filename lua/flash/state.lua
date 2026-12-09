@@ -212,11 +212,11 @@ function M:check_jump(pattern)
     return
   end
 
-  if self.opts.search.trigger ~= "" and self.pattern():sub(-1) ~= self.opts.search.trigger then
+  if not vim.endswith(self.pattern(), self.opts.search.trigger) then
     return
   end
   local chars = vim.fn.strchars(pattern)
-  if pattern:find(self.pattern(), 1, true) == 1 and chars == vim.fn.strchars(self.pattern()) + 1 then
+  if pattern:find(self.pattern(), 1, true) == 1 and chars == self.pattern.length + 1 then
     local label = vim.fn.strcharpart(pattern, chars - 1, 1)
     if self:jump(label) then
       return true
@@ -426,7 +426,7 @@ function M:step(opts)
 
   -- when we exceed max length, either jump to the label,
   -- or input the last key and break
-  if self.opts.search.max_length and #self.pattern() > self.opts.search.max_length then
+  if self.opts.search.max_length and self.pattern.length > self.opts.search.max_length then
     self:update({ pattern = orig })
     if opts.jump_on_max_length ~= false then
       self:jump()
