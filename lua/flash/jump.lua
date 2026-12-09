@@ -73,20 +73,15 @@ function M.remote_op(match, state, register)
 
     vim.api.nvim_set_current_win(match.win)
 
-    -- use a new motion to select the text-object to act on,
-    -- unless we're jumping to a range
-    if motion then
+    if state.opts.jump.pos == "range" then
+      -- Keep the node's selection mode when replaying the operator.
+      M._jump(match, state)
+    elseif motion then
       if vim.fn.mode() == "v" then
         vim.cmd("normal! v")
       end
 
-      if state.opts.jump.pos == "range" then
-        vim.api.nvim_win_set_cursor(match.win, match.pos)
-        vim.cmd("normal! v")
-        vim.api.nvim_win_set_cursor(match.win, match.end_pos)
-      else
-        vim.api.nvim_win_set_cursor(match.win, state.opts.jump.pos == "start" and match.pos or match.end_pos)
-      end
+      vim.api.nvim_win_set_cursor(match.win, state.opts.jump.pos == "start" and match.pos or match.end_pos)
 
     -- otherwise, use the remote window's cursor position
     else
@@ -175,11 +170,12 @@ function M._jump(match, state, opts)
   M.open_folds(match)
   -- select range
   if state.opts.jump.pos == "range" then
-    if vim.fn.mode() == "v" then
-      vim.cmd("normal! v")
+    local mode = vim.fn.mode()
+    if mode == "v" or mode == "V" or mode == "\22" then
+      vim.cmd("normal! " .. Util.ESC)
     end
     vim.api.nvim_win_set_cursor(match.win, match.pos)
-    vim.cmd("normal! v")
+    vim.cmd(match.linewise and "normal! V" or "normal! v")
     vim.api.nvim_win_set_cursor(match.win, match.end_pos)
   else
     local pos = state.opts.jump.pos == "start" and match.pos or match.end_pos

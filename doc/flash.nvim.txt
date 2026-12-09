@@ -89,6 +89,10 @@ Default Settings ~
     {
       -- labels = "abcdefghijklmnopqrstuvwxyz",
       labels = "asdfghjklqwertyuiopzxcvbnm",
+      treesitter = {
+        -- Select whole lines for these parser node types in Treesitter range jumps.
+        linewise = {}, ---@type table<string, boolean>
+      },
       search = {
         -- search/jump in all windows
         multi_window = true,
@@ -351,13 +355,24 @@ USAGE                                            *flash.nvim-flash.nvim-usage*
 With the suggested mappings, press `s`, type part of the text you want to
 reach, then type the label beside the match. Press `<Esc>` to cancel.
 
-- **Treesitter selection**. Press `S` or call `require("flash").treesitter()`
-    to select the node at the cursor. Use
-    `;` to expand the selection or `,` to shrink it. Type a label to select
-    that node directly.
+- **Treesitter selection**. Press `S` or call `require("flash").treesitter()` to
+    select the node at the cursor. Use `;` to expand the selection or `,` to shrink
+    it. Type a label to select that node directly. By default, Flash selects the
+    exact text of each node. Enable `treesitter.linewise` for Lua function
+    declarations to include the first line’s indentation when yanking a function.
+
+>lua
+        require("flash").setup({
+          treesitter = { linewise = { function_declaration = true } },
+        })
+<
+    This applies to range selections in both `S` and `R`. With the cursor on a
+    function name, type `yS`, choose the function’s label, then press `p` to put
+    the function below the cursor. Node names depend on the parser. Use
+    `:InspectTree` on Neovim 0.9+ to find the names for your language.
 - **Regular search**. Set `opts.modes.search.enabled = true` to show labels
-    during `/` and `?` searches. Type a label to jump, or press `<Enter>` to
-    accept the search normally. Use `<C-s>` to toggle labels while searching.
+    during `/` and `?` searches. Type a label to jump, or press `<Enter>` to accept
+    the search normally. Use `<C-s>` to toggle labels while searching.
 - `f`, `t`, `F`, `T` motions:
     - After typing `f{char}` or `F{char}`, you can repeat the motion with `f`
         or go to the previous match with `F` to undo a jump.
@@ -368,11 +383,11 @@ reach, then type the label beside the match. Press `<Esc>` to cancel.
         or pressing `<esc>`.
 - **toggle Search**: `require("flash").toggle(boolean?)`
     - toggles **flash** on or off while using regular search
-- **Treesitter search**. Type `yR`, search for text inside the node you want
-    to yank, then type the node’s label. The default `jump.pos = "range"`
-    selects the whole node. For a normal-mode mapping that moves to a node
-    boundary, call `require("flash").treesitter_search({ jump = { pos = "start" } })`
-    or set `pos = "end"`.
+- **Treesitter search**. Type `yR`, search for text inside the node you want to
+    yank, then type the node’s label. The default `jump.pos = "range"` selects
+    the whole node. For a normal-mode mapping that moves to a node boundary, call
+    `require("flash").treesitter_search({ jump = { pos = "start" } })` or set `pos
+    = "end"`.
 - **remote**: `require("flash").remote(opts?)` opens **flash** in **remote** mode
     - equivalent to:
 
@@ -403,7 +418,8 @@ reach, then type the label beside the match. Press `<Esc>` to cancel.
 <
 - **jump**: `require("flash").jump(opts?)` opens **flash** with the given options
     - type any number of characters before typing a jump label
-- **VS Code**: some functionality is changed/disabled when running **flash** in **VS Code**:
+- **VS Code**: some functionality is changed/disabled when running **flash** in
+    **VS Code**:
     - `prompt` is disabled. You can use `require("flash").prompt()` to get the
         prompt text and integrate it into the statusline.
     - `highlights` are set to different defaults that will actually work in VS Code

@@ -98,6 +98,10 @@ Install the plugin with your preferred package manager:
 {
   -- labels = "abcdefghijklmnopqrstuvwxyz",
   labels = "asdfghjklqwertyuiopzxcvbnm",
+  treesitter = {
+    -- Select whole lines for these parser node types in Treesitter range jumps.
+    linewise = {}, ---@type table<string, boolean>
+  },
   search = {
     -- search/jump in all windows
     multi_window = true,
@@ -367,6 +371,20 @@ then type the label beside the match. Press `<Esc>` to cancel.
   to select the node at the cursor. Use
   `;` to expand the selection or `,` to shrink it. Type a label to select
   that node directly.
+  By default, Flash selects the exact text of each node. Enable
+  `treesitter.linewise` for Lua function declarations to include the first
+  line's indentation when yanking a function.
+
+  ```lua
+  require("flash").setup({
+    treesitter = { linewise = { function_declaration = true } },
+  })
+  ```
+
+  This applies to range selections in both `S` and `R`. With the cursor on
+  a function name, type `yS`, choose the function's label, then press `p`
+  to put the function below the cursor. Node names depend on the parser.
+  Use `:InspectTree` on Neovim 0.9+ to find the names for your language.
 - **Regular search**. Set `opts.modes.search.enabled = true` to show labels
   during `/` and `?` searches. Type a label to jump, or press `<Enter>` to
   accept the search normally. Use `<C-s>` to toggle labels while searching.
