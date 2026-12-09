@@ -3,6 +3,8 @@
 `flash.nvim` lets you navigate your code with search labels,
 enhanced character motions, and Treesitter integration.
 
+This is the maintained `abhi-k9/flash.nvim` fork of [folke/flash.nvim](https://github.com/folke/flash.nvim).
+
 <table>
   <tr>
     <th>Search Integration</th>
@@ -46,11 +48,12 @@ enhanced character motions, and Treesitter integration.
 - 🪟 **Multi Window** jumping
 - 🌐 **Remote Actions**: perform motions in remote locations
 - ⚫ **dot-repeatable** jumps
-- 📡 **highly extensible**: check the [examples](https://github.com/folke/flash.nvim#-examples)
+- 📡 **highly extensible**: check the [examples](https://github.com/abhi-k9/flash.nvim#-examples)
 
 ## 📋 Requirements
 
 - Neovim >= **0.8.0** (needs to be built with **LuaJIT**)
+- Install a Treesitter parser for each language you want to use with Treesitter selection or search.
 
 ## 📦 Installation
 
@@ -62,7 +65,7 @@ Install the plugin with your preferred package manager:
 
 ```lua
 {
-  "folke/flash.nvim",
+  "abhi-k9/flash.nvim",
   event = "VeryLazy",
   ---@type Flash.Config
   opts = {},
@@ -131,9 +134,8 @@ Install the plugin with your preferred package manager:
     -- a jump label can be used. It's NOT recommended to set this,
     -- unless you know what you're doing
     trigger = "",
-    -- max pattern length. If the pattern length is equal to this
-    -- labels will no longer be skipped. When it exceeds this length
-    -- it will either end in a jump or terminate the search
+    -- Maximum number of characters in the pattern. At this length, all
+    -- labels become available. Typing another character ends the search.
     max_length = false, ---@type number|false
   },
   jump = {
@@ -177,7 +179,7 @@ Install the plugin with your preferred package manager:
     reuse = "lowercase", ---@type "lowercase" | "all" | "none"
     -- for the current window, label targets closer to the cursor first
     distance = true,
-    -- minimum pattern length to show labels
+    -- Minimum number of characters to type before showing labels.
     -- Ignored for custom labelers.
     min_pattern_length = 0,
     -- Enable this to use rainbow colors to highlight labels
@@ -272,7 +274,7 @@ Install the plugin with your preferred package manager:
       -- by default all keymaps are enabled, but you can disable some of them,
       -- by removing them from the list.
       -- If you rather use another key, you can map them
-      -- to something else, e.g., { [";"] = "L", [","] = H }
+      -- to something else, e.g., { "f", "F", "t", "T", [";"] = "L", [","] = "H" }
       keys = { "f", "F", "t", "T", ";", "," },
       ---@alias Flash.CharActions table<string, "next" | "prev" | "right" | "left">
       -- The direction for `prev` and `next` is determined by the motion.
@@ -311,6 +313,7 @@ Install the plugin with your preferred package manager:
       },
     },
     treesitter_search = {
+      -- Select the node, or use "start" or "end" to jump to a boundary.
       jump = { pos = "range" },
       search = { multi_window = true, wrap = true, incremental = false },
       remote_op = { restore = true },
@@ -357,26 +360,31 @@ Install the plugin with your preferred package manager:
 
 ## 🚀 Usage
 
-- **Treesitter**: `require("flash").treesitter(opts?)` opens **flash** in **Treesitter** mode
-  - use a jump label, or use `;` and `,` to increase/decrease the selection
-- **regular search**: search as you normally do, but enhanced with jump labels.
-  You need to set `opts.modes.search.enabled = true`, or toggle it with `require("flash").toggle()`
+With the suggested mappings, press `s`, type part of the text you want to reach,
+then type the label beside the match. Press `<Esc>` to cancel.
+
+- **Treesitter selection**. Press `S` or call `require("flash").treesitter()`
+  to select the node at the cursor. Use
+  `;` to expand the selection or `,` to shrink it. Type a label to select
+  that node directly.
+- **Regular search**. Set `opts.modes.search.enabled = true` to show labels
+  during `/` and `?` searches. Type a label to jump, or press `<Enter>` to
+  accept the search normally. Use `<C-s>` to toggle labels while searching.
 - `f`, `t`, `F`, `T` motions:
-  - After typing `f{char}` or `F{char},` you can repeat the motion with `f`
+  - After typing `f{char}` or `F{char}`, you can repeat the motion with `f`
     or go to the previous match with `F` to undo a jump.
-  - Similarly, after typing `t{char}` or `T{char},` you can repeat the motion
+  - Similarly, after typing `t{char}` or `T{char}`, you can repeat the motion
     with `t` or go to the previous match with `T`.
   - You can also go to the next match with `;` or previous match with `,`
   - Any highlights clear automatically when moving, changing buffers,
     or pressing `<esc>`.
 - **toggle Search**: `require("flash").toggle(boolean?)`
   - toggles **flash** on or off while using regular search
-- **Treesitter Search**: `require("flash").treesitter_search(opts?)` opens **flash** in **Treesitter Search** mode
-  - combination of **Treesitter** and **Search** modes
-  - do something like `yR`
-  - you can now start typing a search pattern.
-  - arround your matches, all the surrounding Treesitter nodes will be labeled.
-  - select a label to perform the operator on the new selection
+- **Treesitter search**. Type `yR`, search for text inside the node you want
+  to yank, then type the node's label. The default `jump.pos = "range"`
+  selects the whole node. For a normal-mode mapping that moves to a node
+  boundary, call `require("flash").treesitter_search({ jump = { pos = "start" } })`
+  or set `pos = "end"`.
 - **remote**: `require("flash").remote(opts?)` opens **flash** in **remote** mode
   - equivalent to:
 

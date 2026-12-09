@@ -23,7 +23,7 @@ end
 function M:update()
   self:reset()
 
-  if #self.state.pattern() < self.state.opts.label.min_pattern_length then
+  if self.state.pattern.length < self.state.opts.label.min_pattern_length then
     return
   end
 
@@ -50,7 +50,7 @@ function M:reset()
       skip[l] = true
     end
   end
-  if not self.state.opts.search.max_length or #self.state.pattern() < self.state.opts.search.max_length then
+  if not self.state.opts.search.max_length or self.state.pattern.length < self.state.opts.search.max_length then
     for _, win in pairs(self.state.wins) do
       self.labels = self:skip(win, self.labels)
     end
@@ -105,7 +105,7 @@ function M:filter()
   local target = self.state.target
 
   local from = vim.api.nvim_win_get_cursor(self.state.win)
-  ---@type table<number, boolean>
+  ---@type table<number, table<number, boolean>>
   local folds = {}
 
   -- only label visible matches
@@ -115,13 +115,11 @@ function M:filter()
       and not self.state.opts.label.current
       and match.win == self.state.win
 
-    -- Only label the first match in each fold
+    -- Fold start lines are local to each window.
     if not skip and match.fold then
-      if folds[match.fold] then
-        skip = true
-      else
-        folds[match.fold] = true
-      end
+      folds[match.win] = folds[match.win] or {}
+      skip = folds[match.win][match.fold]
+      folds[match.win][match.fold] = true
     end
 
     if not skip then

@@ -31,6 +31,7 @@ local Util = require("flash.util")
 ---@field opts Flash.State.Config
 ---@field labeler fun(matches:Flash.Match[], state:Flash.State)
 ---@field visible boolean
+---@field cmdline? string Last command line handled by CmdlineChanged
 ---@field matcher fun(win: window, state:Flash.State): Flash.Matcher
 ---@field matchers Flash.Matcher[]
 ---@field restore_windows? fun()
@@ -52,7 +53,9 @@ function M.setup()
   vim.api.nvim_set_decoration_provider(ns, {
     on_start = function()
       for state in pairs(M._states) do
-        if state.visible then
+        -- Incsearch can scroll and redraw before CmdlineChanged gets the new
+        -- key. Keep the displayed labels available until it checks for a jump.
+        if state.visible and (state.cmdline == nil or state.cmdline == vim.fn.getcmdline()) then
           local ok, err = pcall(state.update, state)
           if not ok then
             vim.schedule(function()
@@ -209,11 +212,11 @@ function M:check_jump(pattern)
     return
   end
 
-  if self.opts.search.trigger ~= "" and self.pattern():sub(-1) ~= self.opts.search.trigger then
+  if not vim.endswith(self.pattern(), self.opts.search.trigger) then
     return
   end
   local chars = vim.fn.strchars(pattern)
-  if pattern:find(self.pattern(), 1, true) == 1 and chars == vim.fn.strchars(self.pattern()) + 1 then
+  if pattern:find(self.pattern(), 1, true) == 1 and chars == self.pattern.length + 1 then
     local label = vim.fn.strcharpart(pattern, chars - 1, 1)
     if self:jump(label) then
       return true
@@ -285,11 +288,33 @@ function M:_update()
   end
   self.matchers = matchers
 
+  ---@type table<window, Flash.Match[]|false>
+  local fold_matches = {}
   for _, match in ipairs(self.results) do
-    vim.api.nvim_win_call(match.win, function()
-      local fold = vim.fn.foldclosed(match.pos[1])
-      match.fold = fold ~= -1 and fold or nil
-    end)
+    local matches = fold_matches[match.win]
+    if matches == nil then
+      matches = vim.wo[match.win].foldenable and {} or false
+      fold_matches[match.win] = matches
+    end
+    if matches then
+      table.insert(matches, match)
+    else
+      match.fold = nil
+    end
+  end
+  for win, matches in pairs(fold_matches) do
+    if matches then
+      vim.api.nvim_win_call(win, function()
+        local row, fold
+        for _, match in ipairs(matches) do
+          if row ~= match.pos[1] then
+            row = match.pos[1]
+            fold = vim.fn.foldclosed(row)
+          end
+          match.fold = fold ~= -1 and fold or nil
+        end
+      end)
+    end
   end
 
   self:update_target()
@@ -401,7 +426,7 @@ function M:step(opts)
 
   -- when we exceed max length, either jump to the label,
   -- or input the last key and break
-  if self.opts.search.max_length and #self.pattern() > self.opts.search.max_length then
+  if self.opts.search.max_length and self.pattern.length > self.opts.search.max_length then
     self:update({ pattern = orig })
     if opts.jump_on_max_length ~= false then
       self:jump()
