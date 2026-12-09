@@ -6,8 +6,7 @@ local M = {}
 M.__index = M
 
 function M.new(state)
-  local self
-  self = setmetatable({}, M)
+  local self = setmetatable({}, M)
   self.state = state
   self.used = {}
   self:reset()
@@ -29,6 +28,7 @@ function M:update()
 
   local matches = self:filter()
 
+  -- Reserve reusable labels before assigning any remaining label to a new match.
   for _, match in ipairs(matches) do
     self:label(match, true)
   end
@@ -150,10 +150,10 @@ function M:filter()
   return ret
 end
 
--- Returns valid labels for the current search pattern
--- in this window.
+-- Remove labels that could extend the pattern anywhere in this window's buffer.
+---@param win window
 ---@param labels string[]
----@return string[] returns labels to skip or `nil` when all labels should be skipped
+---@return string[] available Labels that can be used without consuming more search text.
 function M:skip(win, labels)
   local pattern = self.state.pattern.skip
 

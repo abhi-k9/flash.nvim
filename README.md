@@ -57,9 +57,8 @@ This is the maintained `abhi-k9/flash.nvim` fork of [folke/flash.nvim](https://g
 
 ## 📦 Installation
 
-Install the plugin with your preferred package manager:
-
-[lazy.nvim](https://github.com/folke/lazy.nvim):
+For lazy.nvim, add the following plugin spec. Its `keys` table installs the
+suggested mappings used in the examples below. [lazy.nvim](https://github.com/folke/lazy.nvim)
 
 <!-- setup:start -->
 
@@ -81,14 +80,27 @@ Install the plugin with your preferred package manager:
 
 <!-- setup:end -->
 
-> ⚠️ When creating the keymaps manually either use a lua function like
-> `function() require("flash").jump() end` as the **rhs**, or a string
-> like `<cmd>lua require("flash").jump()<cr>`.
-> **DO NOT** use `:lua`, since that will break **_dot-repeat_**
+With another plugin manager, install `abhi-k9/flash.nvim`, call
+`require("flash").setup({})`, and map the commands you want. For example,
+this maps `s` in Normal, Visual, and operator-pending mode and supports dot-repeat.
+
+```lua
+vim.keymap.set({ "n", "x", "o" }, "s", function()
+  require("flash").jump()
+end, { desc = "Flash" })
+```
+
+If `s` still substitutes a character, run `:verbose nmap s` to see which
+Normal-mode mapping is active. Flash installs its character motions during
+setup. The `s`, `S`, `r`, `R`, and `<C-s>` shortcuts come from the suggested
+mappings. Open `:help flash.nvim.txt` for the guide inside Neovim.
 
 ## ⚙️ Configuration
 
-**flash.nvim** is highly configurable. Please refer to the default settings below.
+With lazy.nvim, put your settings in the spec's `opts` table. With manual
+setup, pass the same table to `require("flash").setup()`. For a single
+mapping, pass overrides directly to the command, for example
+`require("flash").jump({ search = { multi_window = false } })`.
 
 <details><summary>Default Settings</summary>
 
@@ -364,113 +376,115 @@ Install the plugin with your preferred package manager:
 
 ## 🚀 Usage
 
-With the suggested mappings, press `s`, type part of the text you want to reach,
-then type the label beside the match. Press `<Esc>` to cancel.
+With the suggested mappings, try `s` on a line containing two occurrences of
+the same word. Type a few letters of the word, then type the label beside the
+occurrence you want. `<Enter>` accepts the current target and `<Esc>` cancels.
+If you search for `ca` in a buffer containing `cat` and `car`, Flash leaves
+`t` and `r` available as search text. You can keep typing to narrow the
+search or pick one of the displayed labels.
 
-- **Treesitter selection**. Press `S` or call `require("flash").treesitter()`
-  to select the node at the cursor. Use
-  `;` to expand the selection or `,` to shrink it. Type a label to select
-  that node directly.
-  By default, Flash selects the exact text of each node. Enable
-  `treesitter.linewise` for Lua function declarations to include the first
-  line's indentation when yanking a function.
+### Search and character motions
 
-  ```lua
-  require("flash").setup({
-    treesitter = { linewise = { function_declaration = true } },
-  })
-  ```
+- **Search with a Vim pattern.** Start a `/` or `?` search and press `<C-s>`
+  to toggle Flash labels. Pick a label to jump or press `<Enter>` to finish a
+  normal search. To start with labels enabled, set
+  `modes = { search = { enabled = true } }` in your options.
+- **Find a character.** Type `fx` to land on the next `x`, or `tx` to stop
+  just before it. `Fx` and `Tx` search backwards. Flash's default character
+  motions can cross lines. Set `modes.char.multi_line = false` to keep them
+  on the current line.
+- **Repeat a character motion.** After `fx`, press `f` or `;` to continue in
+  that direction, or `F` or `,` to go back. After `Fx`, `f` repeats the
+  backward search. The same lowercase/uppercase rule applies to `t` and `T`
+  while the motion is active. Press `<Esc>` to clear its highlights.
+- **Use the VS Code status line.** Flash supplies highlight colors for VS Code
+  and disables the floating prompt. Read `require("flash").prompt()` to
+  display the current prompt in a status line.
 
-  This applies to range selections in both `S` and `R`. With the cursor on
-  a function name, type `yS`, choose the function's label, then press `p`
-  to put the function below the cursor. Node names depend on the parser.
-  Use `:InspectTree` on Neovim 0.9+ to find the names for your language.
-- **Regular search**. Set `opts.modes.search.enabled = true` to show labels
-  during `/` and `?` searches. Type a label to jump, or press `<Enter>` to
-  accept the search normally. Use `<C-s>` to toggle labels while searching.
-- `f`, `t`, `F`, `T` motions:
-  - After typing `f{char}` or `F{char}`, you can repeat the motion with `f`
-    or go to the previous match with `F` to undo a jump.
-  - Similarly, after typing `t{char}` or `T{char}`, you can repeat the motion
-    with `t` or go to the previous match with `T`.
-  - You can also go to the next match with `;` or previous match with `,`
-  - Any highlights clear automatically when moving, changing buffers,
-    or pressing `<esc>`.
-- **toggle Search**: `require("flash").toggle(boolean?)`
-  - toggles **flash** on or off while using regular search
-- **Treesitter search**. Type `yR`, search for text inside the node you want
-  to yank, then type the node's label. The default `jump.pos = "range"`
-  selects the whole node. For a normal-mode mapping that moves to a node
-  boundary, call `require("flash").treesitter_search({ jump = { pos = "start" } })`
-  or set `pos = "end"`.
-- **remote**: `require("flash").remote(opts?)` opens **flash** in **remote** mode
-  - equivalent to:
+### Select a Treesitter node
 
-    ```lua
-    require("flash").jump({
-      remote_op = {
-        restore = true,
-        motion = true,
-      },
-    })
-    ```
+Press `S` to select the smallest named node at the cursor. Press `;` to
+expand to an enclosing node or `,` to shrink the selection. Press `<Enter>`
+to accept it, or type a node's label to select it directly. To yank the node
+in one operation, start with `yS`.
 
-  - this is only useful in operator pending mode.
-  - For example, press `yr` to start yanking and open flash
-    - select a label to set the cursor position
-    - perform any motion, like `iw` or even start flash Treesitter with `S`
-    - the yank will be performed on the new selection
-    - you'll be back in the original window / position
-  - You can also configure the `remote_op` options by default, so that `ys`,
-    behaves like `yr` for remote operations
+By default the selection covers the node's text. To include the indentation
+on the first line and make `p` paste below the cursor, enable linewise
+selection for the node types you want. This example uses the Lua parser's
+function declaration. Use `:InspectTree` on Neovim 0.9+ to find the names
+used by another parser.
 
-    ```lua
-    require("flash").jump({
-      remote_op = {
-        restore = true,
-        motion = nil,
-      },
-    })
-    ```
+```lua
+require("flash").setup({
+  treesitter = { linewise = { function_declaration = true } },
+})
+```
 
-- **jump**: `require("flash").jump(opts?)` opens **flash** with the given options
-  - type any number of characters before typing a jump label
-- **VS Code**: some functionality is changed/disabled when running **flash** in **VS Code**:
-  - `prompt` is disabled. You can use `require("flash").prompt()` to get the
-    prompt text and integrate it into the statusline.
-  - `highlights` are set to different defaults that will actually work in VS Code
+The setting applies to range selections in both `treesitter()` and
+`treesitter_search()`. To move to a node boundary in a Normal-mode mapping,
+call `require("flash").treesitter_search({ jump = { pos = "start" } })`
+or use `pos = "end"`.
+
+### Yank text from another window
+
+- **A word or text object.** Type `yr`, search for text in the destination,
+  and type its label. Then type `iw` to yank the word at that position.
+  Flash returns to the original window and cursor. You can also type `S`
+  at the destination and choose a Treesitter node.
+- **A node around a search result.** Type `yR`, search for text inside the
+  function you want, then type the **function's label**. That label supplies
+  the range for the yank. Press `p` at the original location to paste it.
+
+Here `y` starts the operator. The installation example maps `r` to
+`require("flash").remote()` in operator-pending mode and `R` to
+`require("flash").treesitter_search()` in operator-pending and Visual modes.
 
 ## 📡 API
 
-The options for `require("flash").jump(opts?)`, are the same as
-those in the config section, but can additionally have the following fields:
+`require("flash").jump(opts)` accepts the setup options for a single jump.
+Use these callbacks to change what Flash finds or what happens when a target
+is chosen.
 
-- `matcher`: a custom function that generates matches for a given window
-- `labeler`: a custom function to label matches
+- `matcher(win, state, bounds)` returns a list of matches for window `win`.
+  `bounds.from` and `bounds.to` delimit the requested buffer range. Give each
+  match a `pos` and an inclusive `end_pos`, each a pair of **1-based row and
+  0-based byte column**. Flash fills in an omitted `win`. For example, the
+  `x` in `éx` occupies column 2 in a UTF-8 buffer.
+- `labeler(matches, state)` assigns labels by setting `match.label` in place.
+  To supply labels in your matcher, set `labeler = function() end`. Set
+  `match.label = false` to suppress a label, `match.highlight = false` to
+  suppress the match highlight, or `match.linewise = true` to select whole
+  lines with `jump.pos = "range"`.
+- `action(match, state)` runs when a target is chosen. It replaces the
+  built-in jump. Use `match.win` and `match.pos` to act at the destination,
+  or `state:restore()` to return to the saved views.
 
-You can also add labels in the `matcher` function and then set `labeler`
-to an empty function `labeler = function() end`
+For example, this jump immediately labels unchecked Markdown task boxes.
+Lua's position capture gives the byte index of the opening bracket. Subtract
+one to get its Neovim column.
 
-<details><summary>Type Definitions</summary>
-
-```typescript
-type FlashMatcher = (win: number, state: FlashState) => FlashMatch[];
-type FlashLabeler = (matches: FlashMatch[], state: FlashState) => void;
-
-interface FlashMatch {
-  win: number;
-  pos: [number, number]; // (1,0)-indexed
-  end_pos: [number, number]; // (1,0)-indexed
-  label?: string | false; // set to false to never show a label for this match
-  highlight?: boolean; // override opts.highlight.matches for this match
-}
-
-// Check the code for the full definition
-// of Flash.State at `lua/flash/state.lua`
-type FlashState = {};
+```lua
+require("flash").jump({
+  search = { max_length = 0 },
+  matcher = function(win, _, bounds)
+    local buf = vim.api.nvim_win_get_buf(win)
+    local first = bounds.from[1]
+    local lines = vim.api.nvim_buf_get_lines(buf, first - 1, bounds.to[1], false)
+    local matches = {}
+    for i, line in ipairs(lines) do
+      local bracket = line:match("^%s*[-*+]%s+()%[ %]")
+      if bracket then
+        local row, col = first + i - 1, bracket - 1
+        matches[#matches + 1] = { pos = { row, col }, end_pos = { row, col + 2 } }
+      end
+    end
+    return matches
+  end,
+})
 ```
 
-</details>
+For the module layout, tests, and documentation build, see the
+[contributor guide](https://github.com/abhi-k9/flash.nvim/blob/main/CONTRIBUTING.md).
 
 ## 💡 Examples
 

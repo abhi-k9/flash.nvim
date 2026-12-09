@@ -1,20 +1,27 @@
 local Pos = require("flash.search.pos")
 
----@class Flash.Match
----@field win number
----@field pos Pos -- (1,0) indexed
----@field end_pos Pos -- (1,0) indexed
+---@class Flash.MatchInput
+---@field win? number Defaults to the window passed to the matcher.
+---@field pos Pos|number[] Start as {1-based row, 0-based byte column}.
+---@field end_pos Pos|number[] Inclusive end in the same coordinates.
 ---@field label? string|false -- set to false to disable label
 ---@field highlight? boolean
----@field fold? number
 ---@field linewise? boolean Select complete lines when jumping to this range
+
+---@class Flash.Match: Flash.MatchInput
+---@field win number
+---@field pos Pos
+---@field end_pos Pos
+---@field fold? number Start line of the closed fold containing the match.
+
+---@alias Flash.MatcherFn fun(win: number, state: Flash.State, bounds: {from:Pos, to:Pos}): Flash.MatchInput[]
 
 ---@alias Flash.Match.Find {forward?:boolean, wrap?:boolean, count?:number, pos?: Pos, match?:Flash.Match, current?:boolean}
 
 ---@class Flash.Matcher
 ---@field win number
 ---@field get fun(self, opts?: {from?:Pos, to?:Pos}): Flash.Match[]
----@field find fun(self, opts?: Flash.Match.Find): Flash.Match
+---@field find fun(self, opts?: Flash.Match.Find): Flash.Match?
 ---@field labels fun(self, labels: string[]): string[]
 ---@field update? fun(self)
 
@@ -30,7 +37,7 @@ function M.new(win)
   return self
 end
 
----@param fn fun(win: number, state:Flash.State, opts: {from:Pos, to:Pos}): Flash.Match[]
+---@param fn Flash.MatcherFn
 function M.from(fn)
   ---@param win number
   ---@param state Flash.State
@@ -152,7 +159,7 @@ function M.filter(matches, opts)
   end, matches)
 end
 
----@param matches Flash.Match[]
+---@param matches Flash.MatchInput[]
 function M:set(matches)
   for _, match in ipairs(matches) do
     match.pos = Pos(match.pos)
@@ -160,6 +167,7 @@ function M:set(matches)
     match.win = match.win or self.win
   end
 
+  ---@cast matches Flash.Match[]
   table.sort(matches, function(a, b)
     if a.win ~= b.win then
       return a.win < b.win

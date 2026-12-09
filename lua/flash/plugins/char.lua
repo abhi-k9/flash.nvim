@@ -7,7 +7,7 @@ local Util = require("flash.util")
 
 local M = {}
 
----@alias Flash.Char.Motion "'f'" | "'F'" | "'t'" | "'T'"
+---@alias Flash.Char.Motion "f" | "F" | "t" | "T"
 M.motion = "f" ---@type Flash.Char.Motion
 M.char = nil ---@type string?
 M.jumping = false
@@ -131,6 +131,8 @@ function M.setup()
         else
           M.jump(key)
         end
+        -- Capture the destination before a scroll animation rewinds the view.
+        -- Its CursorMoved events belong to this jump until it reaches `to`.
         local to = vim.api.nvim_win_is_valid(win) and vim.api.nvim_win_get_cursor(win) or nil
         vim.schedule(function()
           M.jumping = false
