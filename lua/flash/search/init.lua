@@ -44,9 +44,8 @@ function M:_call(pos, fn)
   local buf = vim.api.nvim_win_get_buf(self.win)
   local line_count = vim.api.nvim_buf_line_count(buf)
   if pos[1] > line_count then
-    pos[1] = line_count
-    local line = vim.api.nvim_buf_get_lines(buf, pos[1] - 1, pos[1], false)[1]
-    pos[2] = #line - 1
+    local line = vim.api.nvim_buf_get_lines(buf, line_count - 1, line_count, false)[1]
+    pos = Pos({ line_count, math.max(0, #line - 1) })
   end
   vim.api.nvim_win_set_cursor(self.win, pos)
   ---@type boolean, any?
