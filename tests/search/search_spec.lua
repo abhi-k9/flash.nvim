@@ -97,13 +97,22 @@ describe("search", function()
     )
   end)
 
+  it("bounds match starts but allows a multiline match to end beyond the viewport", function()
+    set("pre\nhit hit\nsuffix\nafter hit")
+    local s = State.new({ pattern = [[hit\_ssuffix]], search = { mode = "search" } })
+    local matcher = s:get_matcher(vim.api.nvim_get_current_win())
+    local matches = matcher:get({ to = { 2, 4 } })
+    assert.same(1, #matches)
+    assert.same({ 2, 4 }, matches[1].pos)
+    assert.same({ 3, 5 }, matches[1].end_pos)
+    assert.same({}, matcher:get({ to = { 2, 3 } }))
+    s:hide()
+  end)
+
   it("finds matcher", function()
     assert.same({ win = 1000, pos = { 1, 4 }, end_pos = { 1, 6 } }, search:find())
     assert.same({ win = 1000, pos = { 3, 3 }, end_pos = { 3, 5 } }, search:find({ count = 2 }))
-    assert.same(
-      { win = 1000, pos = { 3, 3 }, end_pos = { 3, 5 } },
-      search:find({ forward = false })
-    )
+    assert.same({ win = 1000, pos = { 3, 3 }, end_pos = { 3, 5 } }, search:find({ forward = false }))
     assert.same(
       { win = 1000, pos = { 1, 4 }, end_pos = { 1, 6 } },
       search:find({

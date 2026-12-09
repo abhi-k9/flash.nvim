@@ -35,6 +35,17 @@ Use `tests/search/cmdline_spec.lua` as an example when event order matters. It
 attaches a UI to a child Neovim, reads the label on screen, types it, and
 checks the resulting cursor position.
 
+To measure search updates, run the same workload against both checkouts
+with the same Neovim executable. Each run warms up the matcher, alternates
+two patterns, and reports the median of 51 updates. Use `dense` for a window
+with many text matches, `sparse` for a 100,000-line buffer with one match,
+or `treesitter` for node labels around the dense matches.
+
+```sh
+nvim --clean -l scripts/bench-search.lua dense
+nvim --clean -l scripts/bench-search.lua dense /path/to/baseline-checkout
+```
+
 ## Update the README and Vim help
 
 Edit usage prose and examples in `README.md`. The marked `setup` and `config`

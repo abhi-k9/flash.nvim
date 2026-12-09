@@ -32,6 +32,34 @@ describe("treesitter ranges", function()
       assert.same(pos, require("flash").treesitter_search(opts).opts.jump.pos)
     end)
   end
+
+  it("refreshes injected nodes when the language of a fenced block changes", function()
+    vim.bo[buf].filetype = "markdown"
+    vim.api.nvim_buf_set_lines(buf, 0, -1, false, {
+      "```lua",
+      "local function needle_one() end",
+      "```",
+      "```lua",
+      "local function needle_two() end",
+      "```",
+    })
+    vim.api.nvim_feedkeys(require("flash.util").ESC, "n", false)
+    local state = require("flash").treesitter_search({ pattern = "needle", search = { multi_window = false } })
+    local function declarations()
+      local rows = {}
+      for _, match in ipairs(state.results) do
+        if match.node and match.node:type() == "function_declaration" then
+          rows[#rows + 1] = match.pos[1]
+        end
+      end
+      return rows
+    end
+    assert.same({ 2, 5 }, declarations())
+    vim.api.nvim_buf_set_lines(buf, 0, 1, false, { "```text" })
+    state:show()
+    assert.same({ 5 }, declarations())
+    state:hide()
+  end)
 end)
 
 describe("Treesitter selection modes", function()

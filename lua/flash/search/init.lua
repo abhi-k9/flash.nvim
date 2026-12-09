@@ -20,10 +20,10 @@ function M.new(win, state)
 end
 
 ---@param flags? string
+---@param stopline? number
 ---@return Flash.Match?
-function M:_next(flags)
-  flags = flags or ""
-  local ok, pos = pcall(vim.fn.searchpos, self.state.pattern.search, flags or "")
+function M:_next(flags, stopline)
+  local ok, pos = pcall(vim.fn.searchpos, self.state.pattern.search, flags or "", stopline or 0)
   -- incomplete or invalid pattern
   if not ok then
     return
@@ -70,11 +70,14 @@ function M:get(opts)
   ---@type Flash.Match[]
   local ret = {}
 
+  -- Limit the scan for the next match start; a multiline match may end
+  -- beyond this row. The position check below also enforces the byte column.
+  local stopline = opts.to and opts.to[1]
   self:_call(opts.from or { 1, 0 }, function()
-    local next = self:_next("cW")
+    local next = self:_next("cW", stopline)
     while next and (not opts.to or next.pos <= opts.to) do
       table.insert(ret, next)
-      next = self:_next("W")
+      next = self:_next("W", stopline)
     end
   end)
   return ret
