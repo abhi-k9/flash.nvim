@@ -8,8 +8,8 @@ return function(module)
     end
     return mod
   end
-  -- if already loaded, return the module
-  -- otherwise return a lazy module
+  -- Callers keep this proxy in a local just like a regular require result.
+  -- Looking up a field, assigning one, or calling the proxy loads the module.
   return type(package.loaded[module]) == "table" and package.loaded[module]
     or setmetatable({}, {
       __index = function(_, key)

@@ -4,7 +4,7 @@ local Pos = require("flash.search.pos")
 ---@field win? number Defaults to the window passed to the matcher.
 ---@field pos Pos|number[] Start as {1-based row, 0-based byte column}.
 ---@field end_pos Pos|number[] Inclusive end in the same coordinates.
----@field label? string|false -- set to false to disable label
+---@field label? string|false Set false to suppress the label, or an empty string to highlight its position.
 ---@field highlight? boolean
 ---@field linewise? boolean Select complete lines when jumping to this range
 
@@ -37,6 +37,8 @@ function M.new(win)
   return self
 end
 
+-- Adapt a user callback to the per-window matcher interface. Store the
+-- normalized results so find() can navigate the same ranges returned by get().
 ---@param fn Flash.MatcherFn
 function M.from(fn)
   ---@param win number
@@ -89,6 +91,8 @@ function M:find(opts)
   ---@type number?
   local idx
 
+  -- Nested nodes can share a start. When stepping from a known match, use
+  -- both endpoints to find its neighbor in the sorted list.
   if opts.match then
     for m, match in ipairs(self.matches) do
       if match.pos == opts.match.pos and match.end_pos == opts.match.end_pos then
@@ -147,6 +151,8 @@ function M.filter(matches, opts)
   opts = opts or {}
   opts.from = opts.from and Pos(opts.from)
   opts.to = opts.to and Pos(opts.to)
+  -- Keep any range that intersects the bounds, including a node that starts
+  -- above the viewport and contains the whole visible range.
   ---@param match Flash.Match
   return vim.tbl_filter(function(match)
     if opts.from and match.end_pos < opts.from then

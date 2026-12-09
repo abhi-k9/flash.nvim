@@ -1,29 +1,82 @@
 # Working on flash.nvim
 
+## Try a jump from a local checkout
+
+Clone the fork and open one of its source files in a clean Neovim session.
+Putting the checkout first on the runtime path makes Neovim load the Lua files
+you are editing. This example works without a plugin manager.
+
+```sh
+git clone https://github.com/abhi-k9/flash.nvim.git
+cd flash.nvim
+nvim --clean --cmd 'set runtimepath^=.' lua/flash/commands.lua
+```
+
+Run `:lua require("flash").jump()`, type `function`, then type a label
+beside one of the definitions. The cursor should land on the first byte of
+that occurrence. Run the command again and press `Esc` to cancel. Restart
+this clean session after editing a module so Lua loads the new version.
+
 ## Follow a jump through the code
 
-Start with the command or key sequence that reproduces the behavior.
+1. A keymap calls `require("flash").jump()`. [commands.lua](lua/flash/commands.lua)
+   asks [repeat.lua](lua/flash/repeat.lua) for the session. A fresh session
+   resolves its options in [config.lua](lua/flash/config.lua) and creates a
+   pattern, a cache, and a labeler in [state.lua](lua/flash/state.lua).
+2. `State:step()` reads a key. When the input grows by one character,
+   `State:check_jump()` first tries the labels the user saw. If the key
+   continues the search, [pattern.lua](lua/flash/search/pattern.lua) builds
+   the regex for the new input.
+3. [cache.lua](lua/flash/cache.lua) requests matches for each eligible window.
+   [search/init.lua](lua/flash/search/init.lua) uses Neovim's `searchpos()`.
+   A custom matcher takes the path through [matcher.lua](lua/flash/search/matcher.lua),
+   which normalizes its ranges and orders them for navigation.
+4. `State:_update()` combines the ranges, resolves closed folds and picks the
+   current target. [labeler.lua](lua/flash/labeler.lua) assigns keys and
+   [highlight.lua](lua/flash/highlight.lua) draws the matches and labels.
+5. Typing a label selects its match. With the default action,
+   [jump.lua](lua/flash/jump.lua) moves the cursor or applies the pending
+   operator. A custom `action(match, state)` takes over at this point.
 
-| When you change | Start here | What to check |
+To inspect the third and fourth steps, run these commands in the same file.
+`State.new()` performs its first update immediately, so you can inspect a
+session without waiting inside its input loop.
+
+```vim
+:lua FlashDemo = require("flash.state").new({ pattern = "function" })
+:lua vim.print(FlashDemo.results[1])
+:lua FlashDemo:hide()
+```
+
+The match's `win` is a window ID. Its `pos` and `end_pos` use **one-based
+rows and zero-based byte columns**. Both endpoints are inclusive. For example,
+in `éx` the single-character match for `x` starts and ends at column 2.
+Treesitter supplies zero-based rows and an exclusive end. Its adapter makes
+that conversion before passing ranges to the rest of Flash.
+
+## Find the right module and test
+
+All module paths below are relative to `lua/flash/`.
+
+| When you change | Read | Exercise |
 | --- | --- | --- |
-| A public command or mode default | `lua/flash/commands.lua`, `lua/flash/config.lua` | Commands combine per-call options with mode defaults. A resumed jump can reuse the state saved by `repeat.lua`. |
-| Which targets receive labels | `lua/flash/state.lua`, `cache.lua`, `labeler.lua` in the same directory | The cache fetches matches per window. The state deduplicates buffer ranges, resolves closed folds and the current target, then labels and highlights the results. |
-| Search while typing `/` or `?` | `lua/flash/plugins/search.lua` and the decoration provider in `lua/flash/state.lua` | Incsearch may scroll before `CmdlineChanged`. The next key can refer to a label drawn in the previous viewport. |
-| Character motions and repeats | `lua/flash/plugins/char.lua` | Test a new motion, a repeat, and a jump that scrolls. Smooth scrolling can produce several cursor-move events for one keypress. |
-| Treesitter selections and remote operators | `lua/flash/plugins/treesitter.lua`, `lua/flash/jump.lua` | The matcher converts parser ranges into inclusive Flash positions. The jump code chooses Visual or Visual Line mode there, including when replaying a pending operator in another window. |
-
-For range changes, check what ends up in the register as well as where the
-cursor lands. Two yanks can collect the same text and still paste differently
-because one register is linewise. The cross-window tests in
-`tests/treesitter_spec.lua` exercise the mapping and check the restored window.
+| Mode defaults or option precedence | `config.lua` merges inherited modes before per-call overrides. | `tests/config_spec.lua` includes a chain and a cycle of modes. |
+| Search patterns, counts, or bounds | `search/pattern.lua`, `search/init.lua`, `search/pos.lua`. Input length counts characters, while buffer positions count bytes. | `tests/search/search_spec.lua`, `tests/unicode_spec.lua` |
+| Custom matchers | `search/matcher.lua` defines the input range and optional label fields. | `tests/search/matcher_spec.lua` covers ordering, overlapping bounds, and wrapping. |
+| Label placement and rendering | `labeler.lua` withholds labels that could extend a pattern. `highlight.lua` combines labels at a shared byte. `rainbow.lua` assigns colors for nested ranges. | `tests/search/labels_spec.lua` exercises conflicting keys and folded matches. |
+| Search while typing `/` or `?` | `plugins/search.lua` handles command-line events. The redraw callback in `state.lua` keeps the previous labels available until it can interpret the next key. `hacks.lua` reads Neovim's internal match bounds. | `tests/search/cmdline_spec.lua` reads a label from the screen and types it. |
+| Character motions and repeats | `plugins/char.lua` handles the motion, repeat keys, and cursor events during animated scrolling. | `tests/char_spec.lua` compares mapped deletes with native Neovim motions. |
+| Treesitter selections and remote operators | `plugins/treesitter.lua` builds nested ranges. `jump.lua` selects a range or replays the operator in its destination window. | `tests/treesitter_spec.lua` checks the selected text, the register type, and the restored window. |
 
 ## Run the tests
 
 Run these commands from the repository root. The test bootstrap uses Neovim,
 Git and curl to install lazy.nvim and its test dependencies under `.tests/`.
 Neovim 0.11.6 and 0.12.7 are known working test environments. On Linux the
-Lua test dependency build may need a C toolchain and readline development
-headers.
+Lua test dependency build uses Python, Make, a C compiler, and the readline
+development headers. If the build reports a missing `readline/readline.h`,
+install the development package (`libreadline-dev` on Debian or Ubuntu) and
+rerun the test command.
 
 ```sh
 ./scripts/test tests/treesitter_spec.lua
@@ -31,9 +84,11 @@ headers.
 stylua --check lua
 ```
 
-Use `tests/search/cmdline_spec.lua` as an example when event order matters. It
-attaches a UI to a child Neovim, reads the label on screen, types it, and
-checks the resulting cursor position.
+For a matcher change, add a small buffer fixture and assert the returned
+ranges. For behavior that depends on mappings, redraws, or operator-pending
+mode, use a child Neovim with an attached UI so input follows the same path
+as an interactive session. The two approaches appear side by side in
+[the Treesitter tests](tests/treesitter_spec.lua).
 
 To measure search updates, run the same workload against both checkouts
 with the same Neovim executable. Each run warms up the matcher, alternates

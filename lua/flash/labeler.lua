@@ -1,6 +1,6 @@
 ---@class Flash.Labeler
 ---@field state Flash.State
----@field used table<string, string>
+---@field used table<string, string> Reusable labels keyed by window and match start across updates.
 ---@field labels string[]
 local M = {}
 M.__index = M
@@ -55,6 +55,8 @@ function M:reset()
       self.labels = self:skip(win, self.labels)
     end
   end
+  -- Reassign ordinary labels each pass. A matcher can opt a result out
+  -- of assignment by setting its label to false.
   for _, m in ipairs(self.state.results) do
     if m.label ~= false then
       m.label = nil
@@ -110,7 +112,7 @@ function M:filter()
 
   -- only label visible matches
   for _, match in ipairs(self.state.results) do
-    -- and don't label the first match in the current window
+    -- The current target is already reachable with Enter.
     local skip = (target and match.pos == target.pos)
       and not self.state.opts.label.current
       and match.win == self.state.win

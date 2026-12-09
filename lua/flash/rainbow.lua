@@ -31,6 +31,8 @@ end
 ---@param match Flash.Match
 function M:get(match)
   local buf = vim.api.nvim_win_get_buf(match.win)
+  -- Keep a range's color stable across redraws in this session. Depth
+  -- distinguishes nested Treesitter nodes that start at the same byte.
   local id = match.pos:id(buf)
   if match.depth then
     id = id .. ":" .. tostring(match.depth)
@@ -49,6 +51,8 @@ function M.get_color(idx, shade)
   M.setup()
   idx = (idx - 1) % #M.rainbow + 1
   local color = M.rainbow[idx]
+  -- Config uses shades 1 through 9. The palette keys run from 100 to 900
+  -- for backgrounds, with lighter and darker entries for foregrounds.
   shade = (shade or 5) * 100
   local bg = vim.tbl_get(M.colors, color, shade)
   if bg then

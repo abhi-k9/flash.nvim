@@ -75,6 +75,8 @@ function M.mode(motion)
   return function(c)
     c = c:gsub("\\", "\\\\")
     local pattern ---@type string
+    -- For t/T the regex checks the typed character but reports the adjacent
+    -- character as the match, so the normal jump lands one character short.
     if motion == "t" then
       pattern = "\\m.\\ze\\V" .. c
     elseif motion == "T" then
@@ -253,8 +255,8 @@ function M.jump(key)
     end
   end
 
-  -- HACK: When the motion is t or T, we need to set the current position as a valid target
-  -- but only when we are not repeating
+  -- A fresh till motion can land on the cursor when its target is adjacent.
+  -- A repeat must advance past that same match.
   M.current = M.motion:lower() == "t" and parsed.getchar
 
   -- update the state when needed

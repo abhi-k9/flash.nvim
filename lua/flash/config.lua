@@ -284,7 +284,7 @@ function M.setup(opts)
   end
 end
 
----@param ... Flash.Config|Flash.State.Config|nil
+---@param ... string|Flash.Config|Flash.State.Config|nil Mode names or option tables, with later arguments taking precedence.
 ---@return Flash.State.Config
 function M.get(...)
   if options == nil then
@@ -305,6 +305,8 @@ function M.get(...)
     if opts then
       table.insert(all, opts)
       local idx = #all
+      -- Insert each parent before its child so the child wins the deep merge.
+      -- Remember visited modes because a user-defined mode can refer back to itself.
       while opts.mode and not modes[opts.mode] do
         modes[opts.mode or ""] = true
         opts = options.modes[opts.mode] or {}
@@ -333,6 +335,8 @@ function M.get(...)
   local ret = vim.tbl_deep_extend("force", unpack(all))
   ---@cast ret Flash.State.Config
 
+  -- Dynamic settings (for example, char labels during macro playback) see
+  -- the final options and the editor mode at the time the command runs.
   if type(ret.config) == "function" then
     ret.config(ret)
   end

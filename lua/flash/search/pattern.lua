@@ -1,10 +1,10 @@
 local Util = require("flash.util")
 
 ---@class Flash.Pattern
----@field pattern string
+---@field pattern string Input as typed, including any trailing trigger.
 ---@field length number Number of characters in the input, including the trigger
----@field search string
----@field skip string
+---@field search string Vim regex used to find matches.
+---@field skip string Vim regex the labeler extends to test whether a key can continue the input.
 ---@field trigger string
 ---@field mode Flash.Pattern.Mode
 ---@operator call:string Returns the input pattern
@@ -37,7 +37,7 @@ function M:empty()
 end
 
 ---@param pattern string
----@return boolean updated
+---@return boolean unchanged True if the input was already set.
 function M:set(pattern)
   if pattern ~= self.pattern then
     self.pattern = pattern
@@ -104,6 +104,8 @@ function M._fuzzy(pattern, opts)
   end, vim.fn.split(pattern, "\\zs"))
 
   local ret = "\\V" .. table.concat(chars, sep) .. (opts.ignorecase and "\\c" or "\\C")
+  -- A fuzzy match can grow across a gap. Include the gap when the labeler
+  -- checks which keys could still be part of the search.
   return ret, ret .. sep
 end
 

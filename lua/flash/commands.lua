@@ -1,5 +1,7 @@
 local Repeat = require("flash.repeat")
 
+-- The jump commands return their session after the input loop exits so a
+-- caller can inspect the pattern and matches.
 ---@class Flash.Commands
 local M = {}
 
@@ -38,7 +40,7 @@ function M.toggle(enabled)
   return Search.toggle(enabled)
 end
 
----@return string
+---@return string text Current prompt text, including its prefix, or an empty string when cleared.
 function M.prompt()
   return require("flash.prompt").prompt or ""
 end

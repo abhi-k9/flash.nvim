@@ -21,8 +21,8 @@ function M.exit()
 end
 
 ---@param buf number
----@param pos number[] (1,0)-indexed position
----@param offset number[]
+---@param pos number[] One-based line and zero-based byte column.
+---@param offset number[] Line delta and character delta, used for jump and label placement.
 ---@return number[] (1,0)-indexed position
 function M.offset_pos(buf, pos, offset)
   local row = pos[1] + offset[1]
@@ -61,6 +61,8 @@ function M.layout_wins()
   return wins
 end
 
+-- Capture split views at the start of a jump. Abort and remote operators
+-- use the returned closure to restore cursor positions, scrolling, and focus.
 function M.save_layout()
   local current_win = vim.api.nvim_get_current_win()
   local wins = M.layout_wins()

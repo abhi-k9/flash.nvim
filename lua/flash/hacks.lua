@@ -5,6 +5,8 @@ local M = {}
 ---@type ffi.namespace*
 local C
 local incsearch_state = {}
+-- Neovim 0.13 moved the last match bounds into a C struct. Keep both ABI
+-- layouts here so the matcher and the incsearch save/restore path agree.
 local new_search_state = vim.fn.has("nvim-0.13") == 1
 
 local function _ffi()
@@ -65,6 +67,8 @@ function M.get_end_pos(from)
     math.max(0, match_endcol - 1),
   })
   local line = vim.api.nvim_buf_get_lines(0, ret[1] - 1, ret[1], false)[1]
+  -- Subtracting one from an exclusive byte offset can land inside a UTF-8
+  -- character. Anchor the inclusive end at that character's first byte.
   local char_idx = vim.fn.charidx(line, ret[2])
   ret[2] = vim.fn.byteidx(line, char_idx)
   return ret

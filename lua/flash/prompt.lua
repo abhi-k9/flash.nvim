@@ -23,6 +23,7 @@ function M.show()
   vim.bo[M.buf].bufhidden = "wipe"
   vim.bo[M.buf].filetype = "flash_prompt"
 
+  -- Resolve relative sizes against the current screen each time the prompt opens.
   local config = vim.deepcopy(Config.prompt.win_config)
 
   if config.width <= 1 then
@@ -71,6 +72,7 @@ function M.set(pattern, show)
     str = str .. item[1]
   end
 
+  -- Statuslines can read flash.prompt() even when the float is disabled.
   M.prompt = str
 
   if not show then

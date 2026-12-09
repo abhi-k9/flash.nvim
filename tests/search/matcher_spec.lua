@@ -78,10 +78,7 @@ describe("search", function()
   it("finds matcher", function()
     assert.same({ win = 1000, pos = { 1, 7 }, end_pos = { 1, 9 } }, matcher:find())
     assert.same({ win = 1000, pos = { 3, 4 }, end_pos = { 3, 6 } }, matcher:find({ count = 2 }))
-    assert.same(
-      { win = 1000, pos = { 3, 4 }, end_pos = { 3, 6 } },
-      matcher:find({ forward = false })
-    )
+    assert.same({ win = 1000, pos = { 3, 4 }, end_pos = { 3, 6 } }, matcher:find({ forward = false }))
     assert.same(
       { win = 1000, pos = { 1, 7 }, end_pos = { 1, 9 } },
       matcher:find({
@@ -179,6 +176,10 @@ describe("search", function()
       { win = 1000, pos = { 1, 0 }, end_pos = { 1, 2 } },
       { win = 1000, pos = { 1, 0 }, end_pos = { 1, 3 } },
     })
-    -- assert.same()
+    -- Position alone cannot distinguish these ranges. Navigate from the
+    -- middle match to check that both ends participate in finding its index.
+    local matches = mm:get()
+    assert.same(matches[3], mm:find({ match = matches[2] }))
+    assert.same(matches[1], mm:find({ match = matches[2], forward = false }))
   end)
 end)

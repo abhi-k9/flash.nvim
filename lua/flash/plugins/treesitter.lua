@@ -37,8 +37,8 @@ local function node_matches(win, buf, line_count, nodes, linewise)
     if match.pos[1] > line_count then
       match.pos = { line_count, 0 }
     end
-    -- If the match is at the end of the buffer,
-    -- then move it to the last character of the last line.
+    -- A root can end on the virtual line after EOF. Use the last real
+    -- line and its end-of-line byte offset as the selection boundary.
     if match.end_pos[1] > line_count then
       match.end_pos[1] = line_count
       match.end_pos[2] = #vim.api.nvim_buf_get_lines(buf, match.end_pos[1] - 1, match.end_pos[1], false)[1]
@@ -65,6 +65,8 @@ local function node_matches(win, buf, line_count, nodes, linewise)
     end
   end
 
+  -- Assign greater depth to earlier nodes. The selection loop uses the
+  -- greatest depth as its initial target before stepping through parents.
   for m, match in ipairs(ret) do
     match.pos = Pos(match.pos)
     match.end_pos = Pos(match.end_pos)

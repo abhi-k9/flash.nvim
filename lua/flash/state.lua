@@ -40,6 +40,8 @@ local Util = require("flash.util")
 local M = {}
 M.__index = M
 
+-- The redraw callback visits live sessions. Weak keys let a session disappear
+-- once its caller and the repeat module have both released it.
 ---@type table<Flash.State, boolean>
 M._states = setmetatable({}, { __mode = "k" })
 
@@ -204,7 +206,8 @@ function M:find(opts)
   return ret
 end
 
--- Checks if the given pattern is a jump label and jumps to it.
+-- A label is one character appended to the previous input. Resolve it against
+-- the labels already on screen before a pattern change can reassign them.
 ---@param pattern string
 function M:check_jump(pattern)
   if not self.visible then
@@ -229,7 +232,6 @@ function M:update(opts)
   opts = opts or {}
 
   if opts.pattern then
-    -- abort if pattern is a jump label
     if opts.check_jump ~= false and self:check_jump(opts.pattern) then
       return true
     end
@@ -277,6 +279,8 @@ function M:_update()
     matchers[win] = self:get_matcher(win)
     local state = self.cache:get_state(win)
     for _, m in ipairs(state and state.matches or {}) do
+      -- Extmarks belong to buffers. If two splits show the same range,
+      -- keep the first window's match (the origin is visited first when eligible).
       local id = m.pos:id(buf) .. m.end_pos:id(buf)
       if not done[id] then
         done[id] = true
@@ -363,7 +367,10 @@ end
 ---@field abort? fun()
 ---@field jump_on_max_length? boolean
 
+---Read one key. Return true to keep the loop open, or nil/false to finish.
+---An action that returns nil has handled its key and leaves the loop open.
 ---@param opts? Flash.Step.Options
+---@return boolean?
 function M:step(opts)
   opts = opts or {}
   if not M.is_search() then

@@ -46,6 +46,8 @@ function M.jump(match, state)
   M._jump(match, state, { op = is_op })
 end
 
+-- Flash ranges include both endpoints. Keep 'selection' inclusive until the
+-- pending input has used the range, then restore the user's option.
 function M.fix_selection()
   local selection = vim.go.selection
   vim.go.selection = "inclusive"
@@ -102,13 +104,14 @@ function M.remote_op(match, state, register)
       vim.api.nvim_win_set_cursor(0, to)
     end
 
+    -- Input goes through mappings. Remove any operator mapping before
+    -- replaying the operator with the register captured at the start.
     ---@diagnostic disable-next-line: param-type-mismatch
     local opmap = vim.fn.maparg(vim.v.operator, "", false, true) --[[@as any]]
     if not vim.tbl_isempty(opmap) then
       vim.keymap.del("", vim.v.operator)
     end
 
-    -- re-trigger the operator
     vim.api.nvim_input('"' .. register .. vim.v.operator)
     if state.opts.remote_op.restore then
       vim.schedule(function()
@@ -222,7 +225,7 @@ end
 
 ---@param state Flash.State
 function M.on_jump(state)
-  -- fix or restore the search register
+  -- Writing the search register can reset the direction used by n/N.
   local sf = vim.v.searchforward
   if state.opts.jump.register then
     vim.fn.setreg("/", state.pattern.search)

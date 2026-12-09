@@ -80,25 +80,4 @@ describe("jump", function()
     end)
     assert.same(cursor, vim.api.nvim_win_get_cursor(0))
   end)
-
-  -- it("yanks to start", function()
-  --   assert.same({ 1, 0 }, vim.api.nvim_win_get_cursor(0))
-  --   local match = {
-  --     pos = Pos({ 1, 6 }),
-  --     end_pos = Pos({ 1, 8 }),
-  --   }
-  --
-  --   assert.same("n", vim.fn.mode())
-  --   -- vim.cmd("normal! y")
-  --   vim.api.nvim_feedkeys("y", "n", false)
-  --   assert.same("no", vim.fn.mode(true))
-  --   jump(match, { jump = { pos = "start", inclusive = false } })
-  --   assert.same("n", vim.fn.mode())
-  --
-  --   vim.print(vim.fn.getmarklist(vim.api.nvim_get_current_buf()))
-  --
-  --   assert.same({ 1, 6 }, vim.api.nvim_win_get_cursor(0))
-  --   assert.same({ 1, 0 }, vim.api.nvim_buf_get_mark(0, "["))
-  --   assert.same({ 1, 6 }, vim.api.nvim_buf_get_mark(0, "]"))
-  -- end)
 end)
