@@ -10,45 +10,12 @@ local M = {}
 ---@field depth? number
 
 ---@param win number
----@param pos? Pos
+---@param buf number
+---@param line_count number
+---@param nodes TSNode[]
 ---@param linewise? table<string, boolean>
----@return Flash.Match.TS[] matches Inner nodes precede their parents within each tree.
-function M.get_nodes(win, pos, linewise)
-  local buf = vim.api.nvim_win_get_buf(win)
-  local line_count = vim.api.nvim_buf_line_count(buf)
-  pos = pos or Pos()
-
-  local nodes = {} ---@type TSNode[]
-
-  local ok, parser = pcall(vim.treesitter.get_parser, buf)
-  if not ok then
-    vim.notify(
-      "No treesitter parser for this buffer with filetype=" .. vim.bo[buf].filetype,
-      vim.log.levels.WARN,
-      { title = "flash.nvim" }
-    )
-    vim.api.nvim_input("<esc>")
-  end
-  if not (ok and parser) then
-    return {}
-  end
-
-  parser:parse(true)
-  do
-    parser:for_each_tree(function(tstree, tree)
-      if not tstree then
-        return
-      end
-      -- get all ranges of the current node and its parents
-      local node = tree:named_node_for_range({ pos[1] - 1, pos[2], pos[1] - 1, pos[2] })
-
-      while node do
-        nodes[#nodes + 1] = node
-        node = node:parent() ---@type TSNode
-      end
-    end)
-  end
-
+---@return Flash.Match.TS[]
+local function node_matches(win, buf, line_count, nodes, linewise)
   -- Treesitter uses zero-based rows and an exclusive end. Flash uses cursor
   -- coordinates (one-based rows, zero-based byte columns) and an inclusive end.
   ---@type Flash.Match.TS[]
@@ -107,6 +74,59 @@ function M.get_nodes(win, pos, linewise)
   return ret
 end
 
+-- Limit the parsed trees to one synchronous matcher call so edits and
+-- injection changes are picked up by the next update.
+---@param win number
+---@param linewise? table<string, boolean>
+---@return fun(pos: Pos): Flash.Match.TS[]
+local function node_lookup(win, linewise)
+  local buf = vim.api.nvim_win_get_buf(win)
+  local line_count = vim.api.nvim_buf_line_count(buf)
+  local ok, parser = pcall(vim.treesitter.get_parser, buf)
+  if not ok then
+    vim.notify(
+      "No treesitter parser for this buffer with filetype=" .. vim.bo[buf].filetype,
+      vim.log.levels.WARN,
+      { title = "flash.nvim" }
+    )
+    vim.api.nvim_input("<esc>")
+  end
+  local trees = {} ---@type vim.treesitter.LanguageTree[]
+  if ok and parser then
+    parser:parse(true)
+    local seen = {}
+    parser:for_each_tree(function(tstree, tree)
+      -- named_node_for_range searches all regions of a language tree.
+      if tstree and not seen[tree] then
+        seen[tree] = true
+        trees[#trees + 1] = tree
+      end
+    end)
+  end
+
+  return function(pos)
+    local range = { pos[1] - 1, pos[2], pos[1] - 1, pos[2] }
+    local nodes = {} ---@type TSNode[]
+    for _, tree in ipairs(trees) do
+      local node = tree:named_node_for_range(range)
+      while node do
+        nodes[#nodes + 1] = node
+        node = node:parent()
+      end
+    end
+    return node_matches(win, buf, line_count, nodes, linewise)
+  end
+end
+
+---@param win number
+---@param pos? Pos
+---@param linewise? table<string, boolean>
+---@return Flash.Match.TS[] matches Inner nodes precede their parents within each tree.
+function M.get_nodes(win, pos, linewise)
+  pos = pos or Pos()
+  return node_lookup(win, linewise)(pos)
+end
+
 ---@param win window
 ---@param state Flash.State
 function M.matcher(win, state)
@@ -114,7 +134,7 @@ function M.matcher(win, state)
   local ret = M.get_nodes(win, state.pos, state.opts.treesitter.linewise)
 
   for i = 1, #ret do
-    ret[i].label = table.remove(labels, 1)
+    ret[i].label = labels[i]
   end
   return ret
 end
@@ -172,12 +192,17 @@ function M.search(opts)
     matcher = function(win, _state, _opts)
       local Search = require("flash.search")
       local search = Search.new(win, _state)
+      local hits = search:get(_opts)
+      if #hits == 0 then
+        return hits
+      end
+      local nodes_at = node_lookup(win, _state.opts.treesitter.linewise)
       local matches = {} ---@type Flash.Match[]
-      for _, m in ipairs(search:get(_opts)) do
+      for _, m in ipairs(hits) do
         -- don't add labels to the search results
         m.label = false
         table.insert(matches, m)
-        for _, n in ipairs(M.get_nodes(win, m.pos, _state.opts.treesitter.linewise)) do
+        for _, n in ipairs(nodes_at(m.pos)) do
           -- don't highlight treesitter nodes. Use labels only
           n.highlight = false
           table.insert(matches, n)

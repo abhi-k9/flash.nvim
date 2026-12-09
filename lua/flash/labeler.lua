@@ -127,6 +127,9 @@ function M:filter()
     end
   end
 
+  -- Read the editor width once. The comparator runs many times per match.
+  local columns = vim.go.columns
+  local cursor_offset = from[1] * columns + from[2]
   -- sort by current win, other win, then by distance
   table.sort(ret, function(a, b)
     local use_distance = self.state.opts.label.distance and a.win == self.state.win
@@ -137,10 +140,9 @@ function M:filter()
       return aw < bw
     end
     if use_distance then
-      local dfrom = from[1] * vim.go.columns + from[2]
-      local da = a.pos[1] * vim.go.columns + a.pos[2]
-      local db = b.pos[1] * vim.go.columns + b.pos[2]
-      return math.abs(dfrom - da) < math.abs(dfrom - db)
+      local da = a.pos[1] * columns + a.pos[2]
+      local db = b.pos[1] * columns + b.pos[2]
+      return math.abs(cursor_offset - da) < math.abs(cursor_offset - db)
     end
     if a.pos[1] ~= b.pos[1] then
       return a.pos[1] < b.pos[1]
