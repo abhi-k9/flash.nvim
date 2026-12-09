@@ -34,6 +34,32 @@ describe("labeler", function()
     local labels = search("bar"):skip(1000, { "a", "b", "c", "f" })
     assert.same({ "a", "b", "c" }, labels)
   end)
+
+  it("labels a fold in each split when the folds start on the same line", function()
+    local original = vim.api.nvim_get_current_win()
+    local function split_with_fold()
+      vim.cmd("new")
+      vim.bo.bufhidden = "wipe"
+      vim.api.nvim_buf_set_lines(0, 0, -1, false, { "top", "xy xy", "xy", "end" })
+      vim.cmd("setlocal foldmethod=manual foldenable")
+      vim.cmd("2,3fold")
+      return vim.api.nvim_get_current_win()
+    end
+    local first = split_with_fold()
+    local second = split_with_fold()
+    local state = State.new({ pattern = "xy", label = { current = true } })
+    local counts = {}
+    for _, match in ipairs(state.results) do
+      if match.fold == 2 and match.label then
+        counts[match.win] = (counts[match.win] or 0) + 1
+      end
+    end
+    state:hide()
+    vim.api.nvim_win_close(second, true)
+    vim.api.nvim_win_close(first, true)
+    vim.api.nvim_set_current_win(original)
+    assert.same({ [first] = 1, [second] = 1 }, counts)
+  end)
   it("skips all labels for an empty pattern", function()
     set([[
        test pattern
