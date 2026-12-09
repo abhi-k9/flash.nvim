@@ -1,6 +1,8 @@
+-- Match positions use the nvim_win_get_cursor() convention. The row/col
+-- names alias the two array entries so a Pos can go straight back to the API.
 ---@class Pos
----@field row number
----@field col number
+---@field row number One-based buffer line.
+---@field col number Zero-based byte offset within the line.
 ---@field [1] number
 ---@field [2] number
 ---@overload fun(pos?: number[] | { row: number, col: number } | number): Pos

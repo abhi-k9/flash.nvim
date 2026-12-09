@@ -35,6 +35,8 @@ function M:_next(flags, stopline)
   return { win = self.win, pos = pos, end_pos = Hacks.get_end_pos(pos) }
 end
 
+-- searchpos() uses the current window and moves its cursor between hits.
+-- Restore both cursor and scroll position before returning or propagating an error.
 ---@param pos Pos
 ---@param fn function
 function M:_call(pos, fn)
@@ -83,9 +85,8 @@ function M:get(opts)
   return ret
 end
 
--- Moves the results cursor by `amount` (default 1) and wraps around.
--- When forward is `nil` it uses the current search direction.
--- Otherwise it uses the given direction.
+-- Find the Nth match from the supplied position using Neovim's search rules.
+-- A count of zero tests for a match starting exactly at that position.
 ---@param opts? Flash.Match.Find
 function M:find(opts)
   if self.state.pattern:empty() then

@@ -8,7 +8,8 @@ local M = {}
 M._funcs = {}
 M._repeat = nil
 
--- Sets the current operatorfunc to the given function.
+-- Record a harmless g@ motion as the last change, then install the callback
+-- that Vim will invoke when the user repeats that change with a dot.
 function M.set(fn)
   vim.go.operatorfunc = [[{x -> x}]]
   local visual = vim.fn.mode() == "v"
@@ -28,6 +29,8 @@ function M.setup()
   M._did_setup = true
   vim.on_key(function(key)
     if key == "." and vim.fn.reg_executing() == "" and vim.fn.reg_recording() == "" then
+      -- The mapping runs before the scheduled reset. A later, manually
+      -- invoked command should start a fresh state.
       M.is_repeat = true
       vim.schedule(function()
         M.is_repeat = false

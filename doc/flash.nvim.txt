@@ -1,5 +1,5 @@
 *flash.nvim.txt*                                               flash.nvim docs
-                                   For Neovim    Last change: 2026 December 08
+                                   For Neovim    Last change: 2026 December 09
 
 ==============================================================================
 Table of Contents                               *flash.nvim-table-of-contents*
@@ -23,6 +23,10 @@ motions, and Treesitter integration.
 
 This is the maintained `abhi-k9/flash.nvim` fork of folke/flash.nvim
 <https://github.com/folke/flash.nvim>.
+
+To work on the plugin, run a jump from a clean checkout and follow it through
+the source in the contributor guide
+<https://github.com/abhi-k9/flash.nvim/blob/main/CONTRIBUTING.md>.
 
 Search IntegrationStandalone Jumpf, t, F, TTreesitter
 FEATURES                                      *flash.nvim-flash.nvim-features*
@@ -473,9 +477,6 @@ one to get its Neovim column.
       end,
     })
 <
-
-For the module layout, tests, and documentation build, see the contributor
-guide <https://github.com/abhi-k9/flash.nvim/blob/main/CONTRIBUTING.md>.
 
 
 EXAMPLES                                      *flash.nvim-flash.nvim-examples*

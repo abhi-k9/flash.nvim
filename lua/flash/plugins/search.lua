@@ -137,14 +137,15 @@ function M.jump(match, self)
   local pos = match.pos
   local search_reg = vim.fn.getreg("/")
 
-  -- For operator pending mode, set the search pattern to the
-  -- first character on the match position
+  -- A pending operator needs a native search motion. Pin its temporary
+  -- pattern to the labeled byte so Neovim applies the operator there.
   if M.op then
     local pos_pattern = ("\\%%%dl\\%%%dc."):format(pos[1], pos[2] + 1)
     vim.fn.setcmdline(pos_pattern)
   end
 
-  -- schedule a <cr> input to trigger the search
+  -- Accept that motion for an operator. An ordinary jump cancels the command
+  -- line and moves explicitly from CmdlineLeave.
   vim.schedule(function()
     vim.api.nvim_input(M.op and "<cr>" or "<esc>")
   end)

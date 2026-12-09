@@ -24,9 +24,8 @@ describe("char", function()
     return table.concat(vim.api.nvim_buf_get_lines(1, 0, -1, false), "\n")
   end
 
-  --- tests for deletes with ftFT motions
-  --- test always runs on input "abc_xyz"
-  --- with cursor at position { 1, 3 }
+  -- Both passes start on the underscore. :normal! uses Neovim's native
+  -- motions and :normal uses Flash's mappings.
   local tests = {
     -- f
     { motion = "dfx", result = "abcyz" },
@@ -58,12 +57,13 @@ describe("char", function()
   end
   for _, test in ipairs(tests) do
     it("works with " .. test.motion .. " (flash)", function()
-      -- vim.api.nvim_feedkeys(test.motion, "mtx", false)
       vim.cmd("norm " .. test.motion)
       assert.same(test.result, get())
     end)
   end
 
+  -- Use the native delete as the expected result for every count, cursor
+  -- position, and target character in the matrix.
   local input = "abcd1abcd2abcd"
   for _, motion in ipairs({ "f", "t", "F", "T" }) do
     for col = 0, #input - 1 do

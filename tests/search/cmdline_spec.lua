@@ -23,6 +23,8 @@ describe("command-line search", function()
     it("accepts the displayed label after " .. direction .. " scrolls to a match", function()
       child.cmd(direction == "/" and "normal! ggzt" or "normal! Gzb")
       child.type_keys(direction, "n", "e", "e", "d", "l", "e")
+      -- Read the label from the UI. Looking it up in state could miss a
+      -- redraw that replaced the label between rendering and key handling.
       local pos = child.fn.screenpos(0, 94, 7)
       assert.is_true(pos.row > 0)
       local label = child.fn.screenstring(pos.row, pos.col)

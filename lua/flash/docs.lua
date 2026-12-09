@@ -2,6 +2,8 @@ local Docs = require("lazy.docs")
 
 local M = {}
 
+-- lazy.docs extracts these Lua source snippets for the marked
+-- README blocks. Edit the defaults or suggested spec at their definitions.
 function M.update()
   local config = Docs.extract("lua/flash/config.lua", "\nlocal defaults = ({.-\n})")
   config = config:gsub("%s*debug = false.\n", "\n")

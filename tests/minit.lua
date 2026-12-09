@@ -9,7 +9,8 @@ else
   load(vim.fn.system("curl -s https://raw.githubusercontent.com/folke/lazy.nvim/main/bootstrap.lua"), "bootstrap.lua")()
 end
 
--- Setup lazy.nvim
+-- Register this checkout as the plugin under test. scripts/test and
+-- scripts/docs share this isolated runtime and its dependencies.
 require("lazy.minit").setup({
   spec = {
     {

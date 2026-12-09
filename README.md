@@ -5,6 +5,9 @@ enhanced character motions, and Treesitter integration.
 
 This is the maintained `abhi-k9/flash.nvim` fork of [folke/flash.nvim](https://github.com/folke/flash.nvim).
 
+To work on the plugin, run a jump from a clean checkout and follow it through
+the source in the [contributor guide](https://github.com/abhi-k9/flash.nvim/blob/main/CONTRIBUTING.md).
+
 <table>
   <tr>
     <th>Search Integration</th>
@@ -482,9 +485,6 @@ require("flash").jump({
   end,
 })
 ```
-
-For the module layout, tests, and documentation build, see the
-[contributor guide](https://github.com/abhi-k9/flash.nvim/blob/main/CONTRIBUTING.md).
 
 ## 💡 Examples
 

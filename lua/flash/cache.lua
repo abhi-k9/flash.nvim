@@ -29,10 +29,12 @@ function M.new(state)
   return self
 end
 
----@return boolean dirty Returns true when dirty
+---@return boolean dirty Whether the pattern, origin window, or a window snapshot changed.
 function M:update()
   local dirty = false
 
+  -- State edits its Pattern in place. Keep a clone so the next input can be
+  -- compared with the pattern that produced the cached matches.
   if self.pattern ~= self.state.pattern then
     self.pattern = self.state.pattern:clone()
     dirty = true

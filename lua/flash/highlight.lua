@@ -121,9 +121,8 @@ function M.update(state)
     local cursor = vim.api.nvim_win_get_cursor(match.win)
     local pos2 = require("flash.util").offset_pos(buf, pos, offset)
     local row, col = pos2[1] - 1, pos2[2]
-    -- dont show the label if the cursor is on the same position
-    -- in the same window
-    -- and the label is not a range
+    -- Keep the cursor visible on point jumps. A range can still need a label
+    -- here to distinguish nested selections with the same boundary.
     if cursor[1] == row + 1 and cursor[2] == col and match.win == state.win and state.opts.jump.pos ~= "range" then
       return
     end
@@ -156,7 +155,8 @@ function M.update(state)
         priority = state.opts.highlight.priority + 2,
       })
     else
-      -- else highlight the label
+      -- Nested ranges can place multiple labels at one byte. Build a single
+      -- virtual-text mark there so each label remains visible.
       local key = buf .. ":" .. row .. ":" .. col
       extmarks[key] = extmarks[key] or { buf = buf, row = row, col = col, text = {} }
       local text = state.opts.label.format({
@@ -165,6 +165,7 @@ function M.update(state)
         hl_group = hl_group,
         after = is_after,
       })
+      -- Prepend the new label while preserving its formatter's chunk order.
       for i = #text, 1, -1 do
         table.insert(extmarks[key].text, 1, text[i])
       end
