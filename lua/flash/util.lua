@@ -1,19 +1,9 @@
-local Hacks = require("flash.hacks")
-local require = require("flash.require")
-local uv = vim.uv or vim.loop
-
 local M = {}
 
-function M.t(str)
-  return vim.api.nvim_replace_termcodes(str, true, true, true)
-end
-
-M.CR = M.t("<cr>")
-M.ESC = M.t("<esc>")
-M.BS = M.t("<bs>")
-M.EXIT = M.t("<C-\\><C-n>")
-M.LUA_CALLBACK = "\x80\253g"
-M.CMD = "\x80\253h"
+M.CR = vim.keycode("<cr>")
+M.ESC = vim.keycode("<esc>")
+M.BS = vim.keycode("<bs>")
+M.EXIT = vim.keycode("<C-\\><C-n>")
 
 function M.exit()
   vim.api.nvim_feedkeys(M.EXIT, "nx", false)
@@ -40,7 +30,7 @@ function M.offset_pos(buf, pos, offset)
 end
 
 function M.get_char()
-  Hacks.setcursor()
+  vim.api.nvim__redraw({ cursor = true })
   vim.cmd("redraw")
   local ok, ret = pcall(vim.fn.getcharstr)
   return ok and ret ~= M.ESC and ret or nil
@@ -91,7 +81,7 @@ end
 ---@param done fun():boolean
 ---@param on_done fun()
 function M.on_done(done, on_done)
-  local check = assert(uv.new_check())
+  local check = assert(vim.uv.new_check())
   local fn = function()
     if check:is_closing() then
       return

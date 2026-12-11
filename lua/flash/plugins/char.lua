@@ -119,7 +119,7 @@ function M.setup()
   local char_keys = {} ---@type table<string, boolean>
   for _, key in ipairs({ "f", "F", "t", "T", ";", "," }) do
     if keys[key] then
-      char_keys[Util.t(keys[key])] = true
+      char_keys[vim.keycode(keys[key])] = true
       vim.keymap.set({ "n", "x", "o" }, keys[key], function()
         M.jumping = true
         M.scroll_target = nil

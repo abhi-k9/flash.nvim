@@ -55,7 +55,7 @@ the source in the [contributor guide](https://github.com/abhi-k9/flash.nvim/blob
 
 ## 📋 Requirements
 
-- Neovim >= **0.8.0** (needs to be built with **LuaJIT**)
+- Neovim **0.12.x or 0.13.x**, built with **LuaJIT**.
 - Install a Treesitter parser for each language you want to use with Treesitter selection or search.
 
 ## 📦 Installation
@@ -414,8 +414,7 @@ in one operation, start with `yS`.
 By default the selection covers the node's text. To include the indentation
 on the first line and make `p` paste below the cursor, enable linewise
 selection for the node types you want. This example uses the Lua parser's
-function declaration. Use `:InspectTree` on Neovim 0.9+ to find the names
-used by another parser.
+function declaration. Use `:InspectTree` to find the names used by another parser.
 
 ```lua
 require("flash").setup({
@@ -798,7 +797,6 @@ Flash.jump({
 | `FlashLabel`      | `Substitute` | jump label     |
 | `FlashPrompt`     | `MsgArea`    | prompt         |
 | `FlashPromptIcon` | `Special`    | prompt icon    |
-| `FlashCursor`     | `Cursor`     | cursor         |
 
 ## 📦 Alternatives
 

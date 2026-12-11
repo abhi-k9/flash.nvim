@@ -84,17 +84,9 @@ end
 local function node_lookup(win, linewise)
   local buf = vim.api.nvim_win_get_buf(win)
   local line_count = vim.api.nvim_buf_line_count(buf)
-  local ok, parser = pcall(vim.treesitter.get_parser, buf)
-  if not ok then
-    vim.notify(
-      "No treesitter parser for this buffer with filetype=" .. vim.bo[buf].filetype,
-      vim.log.levels.WARN,
-      { title = "flash.nvim" }
-    )
-    vim.api.nvim_input("<esc>")
-  end
+  local parser, err = vim.treesitter.get_parser(buf)
   local trees = {} ---@type vim.treesitter.LanguageTree[]
-  if ok and parser then
+  if parser then
     parser:parse(true)
     local seen = {}
     parser:for_each_tree(function(tstree, tree)
@@ -104,6 +96,9 @@ local function node_lookup(win, linewise)
         trees[#trees + 1] = tree
       end
     end)
+  else
+    vim.notify(err, vim.log.levels.WARN, { title = "flash.nvim" })
+    vim.api.nvim_input("<esc>")
   end
 
   return function(pos)
@@ -217,7 +212,7 @@ function M.search(opts)
   opts.search.exclude = vim.deepcopy(opts.search.exclude)
   table.insert(opts.search.exclude, function(win)
     local buf = vim.api.nvim_win_get_buf(win)
-    return not pcall(vim.treesitter.get_parser, buf)
+    return vim.treesitter.get_parser(buf) == nil
   end)
 
   local state = Repeat.get_state("treesitter-search", opts)

@@ -396,7 +396,7 @@ function M:step(opts)
         return
       end
       actions[k] = action
-      actions[Util.t(k)] = action
+      actions[vim.keycode(k)] = action
     end
   end
 

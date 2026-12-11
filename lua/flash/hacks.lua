@@ -14,7 +14,6 @@ local function _ffi()
     local ffi = require("ffi")
     ffi.cdef([[
       int no_mapping;
-      void setcursor_mayforce(bool force);
     ]])
     if new_search_state then
       ffi.cdef([[
@@ -81,18 +80,6 @@ end
 function M.mappings_enabled()
   _ffi()
   return C.no_mapping == 0
-end
-
-function M.setcursor(force)
-  if vim.api.nvim__redraw then
-    vim.api.nvim__redraw({ cursor = true })
-  else
-    if force == nil then
-      force = false
-    end
-    _ffi()
-    return C.setcursor_mayforce(force)
-  end
 end
 
 function M.restore_incsearch_state()
