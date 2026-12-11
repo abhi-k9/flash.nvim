@@ -56,11 +56,9 @@ function M.update(check_jump)
   end
   M.state:update({ pattern = pattern, check_jump = check_jump })
 
-  -- Neovim 0.12 redraws incsearch before CmdlineChanged. Flush the new labels
+  -- Neovim redraws incsearch before CmdlineChanged. Flush the new labels
   -- while the user is still deciding which one to type.
-  if vim.fn.has("nvim-0.12") == 1 then
-    vim.api.nvim__redraw({ flush = true })
-  end
+  vim.api.nvim__redraw({ flush = true })
 end
 
 function M.start()

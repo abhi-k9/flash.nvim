@@ -1,3 +1,5 @@
+assert(vim.fn.has("nvim-0.12") == 1, "flash.nvim requires Neovim 0.12 or newer")
+
 ---@type Flash.Commands
 local M = {}
 

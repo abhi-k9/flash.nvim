@@ -106,9 +106,14 @@ describe("Treesitter selection modes", function()
   end)
 
   it("yanks a linewise Treesitter search result from another window", function()
+    local target = child.api.nvim_get_current_win()
     child.cmd("new")
     local origin = child.api.nvim_get_current_win()
+    -- The origin has matching text but no parser. Only the Lua split is eligible.
+    child.api.nvim_buf_set_lines(0, 0, -1, false, { "demo" })
     child.type_keys("yRdem")
+    local wins = child.lua([[return require("flash.repeat")._states["treesitter-search"].wins]])
+    assert.same({ target }, wins)
     local label = child.lua([[
       for _, match in ipairs(require("flash.repeat")._states["treesitter-search"].results) do
         if match.node and match.node:type() == "function_declaration" then
