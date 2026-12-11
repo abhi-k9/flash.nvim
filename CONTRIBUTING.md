@@ -72,7 +72,7 @@ All module paths below are relative to `lua/flash/`.
 
 Run these commands from the repository root. The test bootstrap uses Neovim,
 Git and curl to install lazy.nvim and its test dependencies under `.tests/`.
-Neovim 0.11.6 and 0.12.7 are known working test environments. On Linux the
+CI runs the suite on Neovim 0.12.0, 0.12.7, and 0.13.0. On Linux the
 Lua test dependency build uses Python, Make, a C compiler, and the readline
 development headers. If the build reports a missing `readline/readline.h`,
 install the development package (`libreadline-dev` on Debian or Ubuntu) and

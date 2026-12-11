@@ -2,13 +2,45 @@ name: CI
 
 on:
   push:
-    branches: [main, master]
+    branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
 jobs:
-  ci:
-    uses: folke/github/.github/workflows/ci.yml@main
-    secrets: inherit
-    with:
-      plugin: flash.nvim
-      repo: folke/flash.nvim
+  tests:
+    name: Neovim ${{ matrix.neovim }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        neovim: [v0.12.0, v0.12.7, v0.13.0]
+    steps:
+      - uses: actions/checkout@v6
+      - uses: folke/github/neovim@main
+        with:
+          version: ${{ matrix.neovim }}
+      - name: Install test dependencies
+        run: sudo apt-get update && sudo apt-get install -y libreadline-dev
+      - uses: actions/cache@v5
+        with:
+          path: .tests
+          key: ${{ runner.os }}-tests-${{ matrix.neovim }}-${{ hashFiles('tests/minit.lua', 'scripts/test') }}
+      - run: ./scripts/test
+
+  lint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+      - uses: JohnnyMorganz/stylua-action@v4
+        with:
+          token: ${{ github.token }}
+          version: latest
+          args: --check lua
+      - name: Check for debug calls
+        run: |
+          if grep -rnP '^(?!\s*--).*\bdd\(' lua; then
+            exit 1
+          fi
