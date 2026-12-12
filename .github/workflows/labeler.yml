@@ -1,8 +1,48 @@
-name: "PR Labeler"
+name: PR Labeler
+
+# Fork PRs have read-only tokens. Apply labels from the default branch using
+# only GitHub metadata, without checking out PR code or loading its artifacts.
 on:
-  - pull_request_target
+  workflow_run:
+    workflows: [PR Title]
+    types: [completed]
+
+permissions:
+  pull-requests: write
 
 jobs:
-  labeler:
-    uses: folke/github/.github/workflows/labeler.yml@main
-    secrets: inherit
+  size-labeler:
+    if: github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.head_repository != null
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    concurrency: pr-size-${{ github.event.workflow_run.head_repository.id }}-${{ github.event.workflow_run.head_branch }}
+    steps:
+      - uses: actions/github-script@3a2844b7e9c422d3c10d287c895573f7108da1b3 # v9.0.0
+        with:
+          script: |
+            const run = context.payload.workflow_run
+            // workflow_run.pull_requests can be empty for contributions from forks.
+            const pulls = await github.paginate(github.rest.pulls.list, {
+              ...context.repo,
+              state: 'open',
+              head: run.head_repository.owner.login + ':' + run.head_branch
+            })
+            // Each size has an exclusive upper bound on added plus deleted lines.
+            const limits = { 'size/xs': 3, 'size/s': 10, 'size/m': 50, 'size/l': 100, 'size/xl': Infinity }
+            const sizes = Object.keys(limits)
+            for (const { number, head } of pulls) {
+              if (head.repo?.id !== run.head_repository.id || head.ref !== run.head_branch) continue
+              const { data: pr } = await github.rest.pulls.get({ ...context.repo, pull_number: number })
+              if (pr.state !== 'open' || pr.head.sha !== run.head_sha) continue
+
+              const lines = pr.additions + pr.deletions
+              const size = sizes.find(name => lines < limits[name])
+              const issue = { ...context.repo, issue_number: number }
+              const current = pr.labels.map(label => label.name).filter(name => sizes.includes(name))
+              if (!current.includes(size)) {
+                await github.rest.issues.addLabels({ ...issue, labels: [size] })
+              }
+              for (const name of current) {
+                if (name !== size) await github.rest.issues.removeLabel({ ...issue, name })
+              }
+            }
