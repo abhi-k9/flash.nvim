@@ -43,6 +43,7 @@ function M.jump(match, state)
     end
   end
 
+  M.fix_selection()
   M._jump(match, state, { op = is_op })
 end
 
@@ -50,6 +51,9 @@ end
 -- pending input has used the range, then restore the user's option.
 function M.fix_selection()
   local selection = vim.go.selection
+  if selection == "inclusive" then
+    return
+  end
   vim.go.selection = "inclusive"
   vim.schedule(function()
     vim.go.selection = selection
@@ -62,6 +66,7 @@ end
 ---@param register string
 ---@return Flash.Match?
 function M.remote_op(match, state, register)
+  local operator = vim.v.operator
   Util.exit()
   -- Wait for the original operator to cancel before selecting in the destination.
   vim.schedule(function()
@@ -104,23 +109,24 @@ function M.remote_op(match, state, register)
       vim.api.nvim_win_set_cursor(0, to)
     end
 
-    -- Input goes through mappings. Remove any operator mapping before
-    -- replaying the operator with the register captured at the start.
-    ---@diagnostic disable-next-line: param-type-mismatch
-    local opmap = vim.fn.maparg(vim.v.operator, "", false, true) --[[@as any]]
-    if not vim.tbl_isempty(opmap) then
-      vim.keymap.del("", vim.v.operator)
-    end
+    -- Scheduled callbacks can run before typeahead. Wait for the replay
+    -- to start so 'selection' stays inclusive until the operator uses it.
+    local ns = vim.api.nvim_create_namespace("flash_remote")
+    vim.on_key(function()
+      vim.on_key(nil, ns)
+      if state.opts.jump.pos == "range" or not motion then
+        M.fix_selection()
+      end
+      if state.opts.remote_op.restore then
+        vim.schedule(function()
+          M.restore_remote(state)
+        end)
+      end
+    end, ns)
 
-    vim.api.nvim_input('"' .. register .. vim.v.operator)
-    if state.opts.remote_op.restore then
-      vim.schedule(function()
-        if not vim.tbl_isempty(opmap) then
-          vim.fn.mapset(opmap.mode, false, opmap)
-        end
-        M.restore_remote(state)
-      end)
-    end
+    -- Replay literally. Deleting an operator mapping can also remove
+    -- unrelated Visual or operator-pending mappings of the same key.
+    vim.api.nvim_feedkeys('"' .. register .. operator, "ni", false)
   end)
 end
 
@@ -166,7 +172,6 @@ end
 ---@return Flash.Match?
 function M._jump(match, state, opts)
   opts = opts or {}
-  M.fix_selection()
   M.open_folds(match)
   -- select range
   if state.opts.jump.pos == "range" then
