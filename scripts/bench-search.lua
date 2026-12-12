@@ -1,14 +1,24 @@
--- Run from a checkout: nvim --clean -l scripts/bench-search.lua dense|sparse|treesitter
+-- Run from a checkout: nvim --clean -l scripts/bench-search.lua dense|sparse|treesitter|buffers
 -- Pass another checkout as the second argument to compare the same workload.
 local workload = arg[1]
-assert(workload == "dense" or workload == "sparse" or workload == "treesitter", "choose dense, sparse, or treesitter")
+assert(
+  vim.tbl_contains({ "dense", "sparse", "treesitter", "buffers" }, workload),
+  "choose dense, sparse, treesitter, or buffers"
+)
 vim.opt.rtp:prepend(arg[2] or vim.fn.getcwd())
 vim.o.lines = 24
 vim.o.columns = 200
 vim.wo.wrap = false
 
 local lines = {}
-if workload == "sparse" then
+if workload == "buffers" then
+  -- Only one buffer is visible. Clearing its highlights should cost the
+  -- same whether or not other files are loaded in the background.
+  for _ = 1, 1000 do
+    vim.api.nvim_create_buf(true, false)
+  end
+  lines[1] = "local needle = 1"
+elseif workload == "sparse" then
   for i = 1, 100000 do
     lines[i] = "local value = 1"
   end
