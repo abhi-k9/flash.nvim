@@ -16,12 +16,35 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        neovim: [v0.12.0, v0.12.7, v0.13.0]
+        # Use the SHA-256 digest of nvim-linux-x86_64.tar.gz from each GitHub release.
+        include:
+          - neovim: v0.12.0
+            sha256: 160b69125defb16e60b283b69be112fd4850d67ac8f9a752328c20ad43ec34af
+          - neovim: v0.12.7
+            sha256: bb488a65a18b75c4bf35f128ac91b962eab845ba0e89685f33609b70f6090a12
+          - neovim: v0.13.0
+            sha256: c5729f72f4e1928b5a986237f6b9e0751471724734389c3d6110dab857a805a0
     steps:
       - uses: actions/checkout@v6
-      - uses: folke/github/neovim@main
+      - name: Cache Neovim archive
+        uses: actions/cache@v5
         with:
-          version: ${{ matrix.neovim }}
+          path: ${{ runner.temp }}/nvim.tar.gz
+          key: neovim-${{ matrix.sha256 }}
+      - name: Install Neovim
+        working-directory: ${{ runner.temp }}
+        env:
+          VERSION: ${{ matrix.neovim }}
+          SHA256: ${{ matrix.sha256 }}
+        run: |
+          if [[ ! -f nvim.tar.gz ]]; then
+            curl -fsSL --retry 3 -o nvim.tar.gz "https://github.com/neovim/neovim/releases/download/$VERSION/nvim-linux-x86_64.tar.gz"
+          fi
+          # Verify cached archives too, before extracting or running anything.
+          echo "$SHA256  nvim.tar.gz" | sha256sum --check -
+          tar -xzf nvim.tar.gz
+          echo "$RUNNER_TEMP/nvim-linux-x86_64/bin" >> "$GITHUB_PATH"
+          ./nvim-linux-x86_64/bin/nvim --version
       - name: Install test dependencies
         run: sudo apt-get update && sudo apt-get install -y libreadline-dev
       - uses: actions/cache@v5
@@ -34,7 +57,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v6
-      - uses: JohnnyMorganz/stylua-action@v4
+      - uses: JohnnyMorganz/stylua-action@76fd70c03e6340ceaf673366712db9b20560b402 # v5.0.0
         with:
           token: ${{ github.token }}
           version: latest
