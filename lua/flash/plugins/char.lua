@@ -123,20 +123,28 @@ function M.setup()
       vim.keymap.set({ "n", "x", "o" }, keys[key], function()
         M.jumping = true
         M.scroll_target = nil
-        local autohide = Config.get("char").autohide
+        local autohide = Config.get("char").autohide or vim.fn.reg_executing() ~= ""
         local win = vim.api.nvim_get_current_win()
         local buf = vim.api.nvim_win_get_buf(win)
-        if Repeat.is_repeat then
-          M.jump_labels = false -- never show jump labels when repeating
-          M.state:jump({ count = vim.v.count1 })
-          M.state:show()
+        if Repeat.is_repeat and M.state and M.char then
+          -- A line-local pattern embeds the original row. Rebuild it at
+          -- the repeat location, which can also be in a different window.
+          M.jump_labels = false
+          M.state:hide()
+          M.state = M.new()
+          M.state:update({ pattern = M.char })
+          M.state:jump({ count = vim.v.count1, current = M.motion:lower() == "t" })
         else
           M.jump(key)
         end
         -- Capture the destination before a scroll animation rewinds the view.
         -- Its CursorMoved events belong to this jump until it reaches `to`.
+        local state = M.state
         local to = vim.api.nvim_win_is_valid(win) and vim.api.nvim_win_get_cursor(win) or nil
         vim.schedule(function()
+          if state ~= M.state then
+            return
+          end
           M.jumping = false
           if M.state and autohide then
             M.state:hide()
@@ -199,14 +207,12 @@ function M.parse(key)
     if ret.actions[key] then
       ret.jump = ret.actions[key]
       return ret
-    else
-      -- no action defined, so clear the state
-      M.motion = ""
     end
   end
 
-  -- different motion, clear the state
-  if M.motions[key] and M.motion ~= key then
+  -- A fresh motion reads a new target, even when a macro uses the same
+  -- motion twice before Neovim has delivered a CursorMoved event.
+  if M.motions[key] then
     if M.state then
       M.state:hide()
     end
