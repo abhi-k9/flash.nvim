@@ -52,8 +52,13 @@ function P:__tostring()
   return ("[%d, %d]"):format(self[1], self[2])
 end
 
-function P:id(buf)
-  return table.concat({ buf, self[1], self[2] }, ":")
+---@param scope number Window or buffer ID.
+---@param end_pos? Pos Include the endpoint to distinguish nested ranges.
+function P:id(scope, end_pos)
+  if end_pos then
+    return table.concat({ scope, self[1], self[2], end_pos[1], end_pos[2] }, ":")
+  end
+  return table.concat({ scope, self[1], self[2] }, ":")
 end
 
 function P:dist(other)

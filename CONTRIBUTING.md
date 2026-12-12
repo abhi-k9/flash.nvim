@@ -62,11 +62,12 @@ All module paths below are relative to `lua/flash/`.
 | --- | --- | --- |
 | Mode defaults or option precedence | `config.lua` merges inherited modes before per-call overrides. | `tests/config_spec.lua` includes a chain and a cycle of modes. |
 | Search patterns, counts, or bounds | `search/pattern.lua`, `search/init.lua`, `search/pos.lua`. Input length counts characters, while buffer positions count bytes. | `tests/search/search_spec.lua`, `tests/unicode_spec.lua` |
+| Redraws and window changes | `cache.lua` keeps one match list per window in each session. `highlight.lua` tracks which buffers need their extmarks cleared, including those whose windows closed. | `tests/search/view_spec.lua` covers window removal and independent sessions. |
 | Custom matchers | `search/matcher.lua` defines the input range and optional label fields. | `tests/search/matcher_spec.lua` covers ordering, overlapping bounds, and wrapping. |
 | Label placement and rendering | `labeler.lua` withholds labels that could extend a pattern. `highlight.lua` combines labels at a shared byte. `rainbow.lua` assigns colors for nested ranges. | `tests/search/labels_spec.lua` exercises conflicting keys and folded matches. |
 | Search while typing `/` or `?` | `plugins/search.lua` handles command-line events. The redraw callback in `state.lua` keeps the previous labels available until it can interpret the next key. `hacks.lua` reads Neovim's internal match bounds. | `tests/search/cmdline_spec.lua` reads a label from the screen and types it. |
 | Character motions and repeats | `plugins/char.lua` handles the motion, repeat keys, and cursor events during animated scrolling. | `tests/char_spec.lua` compares mapped deletes with native Neovim motions. |
-| Treesitter selections and remote operators | `plugins/treesitter.lua` builds nested ranges. `jump.lua` selects a range or replays the operator in its destination window. | `tests/treesitter_spec.lua` checks the selected text, the register type, and the restored window. |
+| Treesitter selections and remote operators | `plugins/treesitter.lua` builds nested ranges. `jump.lua` selects a range or replays the operator in its destination window. | `tests/treesitter_spec.lua` checks range labels and register types. `tests/search/jump_spec.lua` exercises operator mappings and window restoration. |
 
 ## Run the tests
 
@@ -94,7 +95,9 @@ To measure search updates, run the same workload against both checkouts
 with the same Neovim executable. Each run warms up the matcher, alternates
 two patterns, and reports the median of 51 updates. Use `dense` for a window
 with many text matches, `sparse` for a 100,000-line buffer with one match,
-or `treesitter` for node labels around the dense matches.
+`treesitter` for node labels around the dense matches, or `buffers` to measure
+a single visible match with 1,000 other buffers loaded. Buffer creation
+happens before timing starts.
 
 ```sh
 nvim --clean -l scripts/bench-search.lua dense

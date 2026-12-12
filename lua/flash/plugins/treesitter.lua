@@ -7,7 +7,6 @@ local M = {}
 
 ---@class Flash.Match.TS: Flash.Match
 ---@field node TSNode
----@field depth? number
 
 ---@param win number
 ---@param buf number

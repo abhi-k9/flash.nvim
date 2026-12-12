@@ -386,6 +386,20 @@ If you search for `ca` in a buffer containing `cat` and `car`, Flash leaves
 `t` and `r` available as search text. You can keep typing to narrow the
 search or pick one of the displayed labels.
 
+To choose your own keys, pass a string in the order you prefer. Punctuation
+counts as literal label keys, even when you search with a Vim regex. For
+example, this jump offers the home row plus brackets and a hyphen, with
+uppercase labels disabled.
+
+```lua
+require("flash").jump({ labels = "asdfghjkl[]-", label = { uppercase = false } })
+```
+
+Flash checks for possible continuations throughout each searched buffer.
+A key can be unavailable because of a match outside the visible lines.
+Set `search = { max_length = 2 }` to make all configured labels available
+once you have typed two characters.
+
 ### Search and character motions
 
 - **Search with a Vim pattern.** Start a `/` or `?` search and press `<C-s>`
@@ -400,6 +414,9 @@ search or pick one of the displayed labels.
   that direction, or `F` or `,` to go back. After `Fx`, `f` repeats the
   backward search. The same lowercase/uppercase rule applies to `t` and `T`
   while the motion is active. Press `<Esc>` to clear its highlights.
+- **Repeat an edit.** After `df:`, move to another line and press `.` to
+  delete through the next colon there. With `modes.char.multi_line = false`,
+  the repeated edit stays on that line.
 - **Use the VS Code status line.** Flash supplies highlight colors for VS Code
   and disables the floating prompt. Read `require("flash").prompt()` to
   display the current prompt in a status line.
@@ -431,8 +448,9 @@ or use `pos = "end"`.
 
 - **A word or text object.** Type `yr`, search for text in the destination,
   and type its label. Then type `iw` to yank the word at that position.
-  Flash returns to the original window and cursor. You can also type `S`
-  at the destination and choose a Treesitter node.
+  Flash returns to the original window and cursor. To save the word in
+  register `a`, start with `"ayr`. You can also use a mapped text object
+  or type `S` at the destination and choose a Treesitter node.
 - **A node around a search result.** Type `yR`, search for text inside the
   function you want, then type the **function's label**. That label supplies
   the range for the yank. Press `p` at the original location to paste it.

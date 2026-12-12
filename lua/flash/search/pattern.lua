@@ -29,7 +29,9 @@ function M:__eq(other)
 end
 
 function M:clone()
-  return M.new(self.pattern, self.mode, self.trigger)
+  -- A custom mode may be expensive or depend on editor state. Copy the
+  -- computed regexes instead of calling it again to build a cache snapshot.
+  return vim.deepcopy(self)
 end
 
 function M:empty()

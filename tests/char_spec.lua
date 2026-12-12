@@ -88,6 +88,28 @@ describe("char", function()
     end
   end
 
+  it("uses each target character in a macro with two till motions", function()
+    set("aa: bb; cc: dd;")
+    local previous = vim.fn.getreginfo("q")
+    vim.fn.setreg("q", "0dt:Wdt;")
+    vim.cmd("normal @q")
+    vim.fn.setreg("q", previous)
+    assert.same(": ; cc: dd;", get())
+  end)
+
+  it("repeats a line-local delete on a different line", function()
+    local child = require("mini.test").new_child_neovim()
+    child.start()
+    child.lua("vim.opt.rtp:prepend(...)", { vim.fn.getcwd() })
+    child.lua('require("flash").setup({ modes = { char = { multi_line = false } } })')
+    child.api.nvim_buf_set_lines(0, 0, -1, false, { "aa: bb", "xx: yy", "zz: ww" })
+    child.type_keys("df:")
+    child.type_keys("j0.")
+    local lines = child.api.nvim_buf_get_lines(0, 0, -1, false)
+    child.stop()
+    assert.same({ " bb", " yy", "zz: ww" }, lines)
+  end)
+
   describe("smooth scroll", function()
     local function setup_multiline()
       local lines = {}

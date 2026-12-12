@@ -14,11 +14,9 @@ local Util = require("flash.util")
 ---@field state Flash.State
 ---@field pattern Flash.Pattern
 ---@field wins table<window, Flash.State.Window> Most recent snapshot for each window ID.
+---@field results table<window, {matches: Flash.Match[]}> Matches for this session's current snapshots.
 local M = {}
 M.__index = M
-
----@type table<Flash.State.Window, {matches: Flash.Match[]}>
-M.cache = setmetatable({}, { __mode = "k" })
 
 ---@param state Flash.State
 function M.new(state)
@@ -26,6 +24,7 @@ function M.new(state)
   self.state = state
   self.pattern = Pattern.new("", state.opts.search.mode, state.opts.search.trigger)
   self.wins = {}
+  self.results = {}
   return self
 end
 
@@ -38,7 +37,6 @@ function M:update()
   if self.pattern ~= self.state.pattern then
     self.pattern = self.state.pattern:clone()
     dirty = true
-    M.cache = {}
   end
 
   local win = vim.api.nvim_get_current_win()
@@ -57,11 +55,20 @@ function M:update()
     self.state.win = win
     self.state.pos = Pos(win)
     self.state.restore_windows = Util.save_layout()
-    M.cache = {}
     dirty = true
   end
 
+  local previous = self.state.wins
   self:_update_wins()
+  -- Closing or excluding a window can leave every surviving view unchanged.
+  -- Drop its snapshot and labels even when no cursor or buffer moved.
+  if not vim.deep_equal(previous, self.state.wins) then
+    self.wins = {}
+    dirty = true
+  end
+  if dirty then
+    self.results = {}
+  end
 
   for _, w in ipairs(self.state.wins) do
     if self:_dirty(w) then
@@ -78,8 +85,8 @@ function M:get_state(win)
   if not window then
     return
   end
-  if M.cache[window] then
-    return M.cache[window]
+  if self.results[win] then
+    return self.results[win]
   end
 
   local from = Pos({ window.topline, 0 })
@@ -98,10 +105,10 @@ function M:get_state(win)
     matcher:update()
   end
 
-  M.cache[window] = {
+  self.results[win] = {
     matches = matcher:get({ from = from, to = to }),
   }
-  return M.cache[window]
+  return self.results[win]
 end
 
 ---@param win window
@@ -141,8 +148,8 @@ function M:_update_wins()
   end
 end
 
--- Match results are keyed by the snapshot table itself. Replace it only when
--- the view, buffer contents, or cursor changes so an unchanged view can reuse its matches.
+-- Retain one snapshot and result per window. Scrolling one split should
+-- release its previous matches without invalidating other splits.
 ---@param win window
 function M:_dirty(win)
   local info = vim.fn.getwininfo(win)[1]
@@ -159,6 +166,7 @@ function M:_dirty(win)
   }
   if not vim.deep_equal(state, self.wins[win]) then
     self.wins[win] = state
+    self.results[win] = nil
     return true
   end
 end

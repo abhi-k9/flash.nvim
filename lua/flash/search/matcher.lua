@@ -6,6 +6,7 @@ local Pos = require("flash.search.pos")
 ---@field end_pos Pos|number[] Inclusive end in the same coordinates.
 ---@field label? string|false Set false to suppress the label, or an empty string to highlight its position.
 ---@field highlight? boolean
+---@field depth? number Nesting depth for ranges that share a start position.
 ---@field linewise? boolean Select complete lines when jumping to this range
 
 ---@class Flash.Match: Flash.MatchInput

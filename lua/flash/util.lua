@@ -73,7 +73,10 @@ function M.save_layout()
         end
       end
     end
-    vim.api.nvim_set_current_win(current_win)
+    -- The user can close the origin while a remote change is still in Insert mode.
+    if vim.api.nvim_win_is_valid(current_win) then
+      vim.api.nvim_set_current_win(current_win)
+    end
     state = {}
   end
 end

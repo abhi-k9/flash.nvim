@@ -1,9 +1,23 @@
 local M = {}
 
+-- Sessions can share a namespace. Keep track of the buffers we drew in
+-- until the next clear, even if their windows have since closed.
+---@type table<number, table<number, boolean>>
+local marked = {}
+
 function M.clear(ns)
-  for _, buf in ipairs(vim.api.nvim_list_bufs()) do
-    vim.api.nvim_buf_clear_namespace(buf, ns, 0, -1)
+  for buf in pairs(marked[ns] or {}) do
+    if vim.api.nvim_buf_is_valid(buf) then
+      vim.api.nvim_buf_clear_namespace(buf, ns, 0, -1)
+    end
   end
+  marked[ns] = nil
+end
+
+local function set_extmark(buf, ns, row, col, opts)
+  marked[ns] = marked[ns] or {}
+  marked[ns][buf] = true
+  vim.api.nvim_buf_set_extmark(buf, ns, row, col, opts)
 end
 
 function M.setup()
@@ -51,7 +65,7 @@ function M.backdrop(state)
     -- we need to create a backdrop for each line because of the way
     -- extmarks priority rendering works
     for line = from[1], to[1] do
-      vim.api.nvim_buf_set_extmark(buf, state.ns, line - 1, line == from[1] and from[2] or 0, {
+      set_extmark(buf, state.ns, line - 1, line == from[1] and from[2] or 0, {
         hl_group = state.opts.highlight.groups.backdrop,
         end_row = line == to[1] and line - 1 or line,
         hl_eol = line ~= to[1],
@@ -87,7 +101,9 @@ function M.update(state)
   ---@cast before number[]
 
   if style == "inline" and before then
-    before[2] = before[2] + 1
+    -- Inline text is inserted before the byte. Keep the configured offset
+    -- intact for subsequent redraws and sessions that reuse the same table.
+    before = { before[1], before[2] + 1 }
   end
 
   local target = state.target
@@ -122,6 +138,7 @@ function M.update(state)
       -- set hl_group to current if the match is the current target
       -- and the target is a single character
       target
+      and target.win == match.win
       and target.pos[1] == row + 1
       and target.pos[2] == col
       and target.pos == target.end_pos
@@ -130,7 +147,7 @@ function M.update(state)
     end
     if match.label == "" then
       -- when empty label, highlight the position
-      vim.api.nvim_buf_set_extmark(buf, state.ns, row, col, {
+      set_extmark(buf, state.ns, row, col, {
         hl_group = hl_group,
         end_row = row,
         end_col = col + 1,
@@ -164,10 +181,13 @@ function M.update(state)
     end
 
     if highlight then
-      vim.api.nvim_buf_set_extmark(buf, state.ns, match.pos[1] - 1, match.pos[2], {
+      set_extmark(buf, state.ns, match.pos[1] - 1, match.pos[2], {
         end_row = match.end_pos[1] - 1,
         end_col = match.end_pos[2] + 1,
-        hl_group = target and match.pos == target.pos and state.opts.highlight.groups.current
+        hl_group = target
+            and match.win == target.win
+            and match.pos == target.pos
+            and state.opts.highlight.groups.current
           or state.opts.highlight.groups.match,
         strict = false,
         priority = state.opts.highlight.priority + 1,
@@ -185,7 +205,7 @@ function M.update(state)
   end
 
   for _, extmark in pairs(extmarks) do
-    vim.api.nvim_buf_set_extmark(extmark.buf, state.ns, extmark.row, extmark.col, {
+    set_extmark(extmark.buf, state.ns, extmark.row, extmark.col, {
       virt_text = extmark.text,
       virt_text_pos = style,
       strict = false,
