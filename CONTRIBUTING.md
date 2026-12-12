@@ -104,6 +104,18 @@ nvim --clean -l scripts/bench-search.lua dense
 nvim --clean -l scripts/bench-search.lua dense /path/to/baseline-checkout
 ```
 
+## Open a pull request
+
+Give the title a type, a scope in parentheses, and a short description
+starting with a lowercase letter. For example, use `fix(search): keep labels
+stable when a split closes`. The PR Title check runs again when you edit the
+title or push a commit.
+
+GitHub counts added and deleted lines together to assign a size label.
+The cutoffs are `size/xs` for 0–2 lines, `size/s` for 3–9, `size/m` for
+10–49, `size/l` for 50–99, and `size/xl` for 100 or more. The labeler runs
+after the title check and preserves other labels.
+
 ## Update the README and Vim help
 
 Edit usage prose and examples in `README.md`. The marked `setup` and `config`
