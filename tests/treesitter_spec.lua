@@ -33,6 +33,30 @@ describe("treesitter ranges", function()
     end)
   end
 
+  it("keeps distinct labels on a call and its name across redraws", function()
+    vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "local result = needle()" })
+    vim.api.nvim_feedkeys(vim.keycode("<Esc>"), "n", false)
+    local state = require("flash").treesitter_search({ pattern = "nee" })
+    state:show()
+    local function labels()
+      local ret = {}
+      for _, m in ipairs(state.results) do
+        if m.node and m.pos.col == 15 then
+          ret[m.node:type()] = m.label
+        end
+      end
+      return ret
+    end
+    local before = labels()
+    state:update({ force = true })
+    local after = labels()
+    state:hide()
+    assert.is_string(before.identifier)
+    assert.is_string(before.function_call)
+    assert.is_not.same(before.identifier, before.function_call)
+    assert.same(before, after)
+  end)
+
   it("refreshes injected nodes when the language of a fenced block changes", function()
     vim.bo[buf].filetype = "markdown"
     vim.api.nvim_buf_set_lines(buf, 0, -1, false, {

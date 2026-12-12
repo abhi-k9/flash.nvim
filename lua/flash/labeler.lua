@@ -1,6 +1,6 @@
 ---@class Flash.Labeler
 ---@field state Flash.State
----@field used table<string, string> Reusable labels keyed by window and match start across updates.
+---@field used table<string, string> Reusable labels keyed by window and position or range.
 ---@field labels string[]
 local M = {}
 M.__index = M
@@ -29,8 +29,12 @@ function M:update()
   local matches = self:filter()
 
   -- Reserve reusable labels before assigning any remaining label to a new match.
-  for _, match in ipairs(matches) do
-    self:label(match, true)
+  if next(self.used) then
+    for _, match in ipairs(matches) do
+      if not self:label(match, true) then
+        break
+      end
+    end
   end
 
   for _, match in ipairs(matches) do
@@ -64,14 +68,28 @@ function M:reset()
   end
 end
 
+---@param label string
+---@return boolean available
+---@return number? index
 function M:valid(label)
-  return vim.tbl_contains(self.labels, label)
+  for i, candidate in ipairs(self.labels) do
+    if candidate == label then
+      return true, i
+    end
+  end
+  return false
 end
 
+-- Labels are unique and ordered by preference. Claiming one keeps the
+-- remaining keys in order without rebuilding the list for every match.
+---@param label string
+---@return boolean claimed
 function M:use(label)
-  self.labels = vim.tbl_filter(function(c)
-    return c ~= label
-  end, self.labels)
+  local available, index = self:valid(label)
+  if available then
+    table.remove(self.labels, index)
+  end
+  return available
 end
 
 ---@param m Flash.Match
@@ -80,15 +98,16 @@ function M:label(m, used)
   if m.label ~= nil then
     return true
   end
-  local pos = m.pos:id(m.win)
+  -- A text match grows as the user types. Treesitter nodes can instead
+  -- share a start, so each distinct range needs its own reusable label.
+  local pos = m.pos:id(m.win, m.depth and m.end_pos)
   local label ---@type string?
   if used then
     label = self.used[pos]
   else
     label = self.labels[1]
   end
-  if label and self:valid(label) then
-    self:use(label)
+  if label and self:use(label) then
     local reuse = self.state.opts.label.reuse == "all"
       or (self.state.opts.label.reuse == "lowercase" and label:lower() == label)
 
@@ -172,21 +191,26 @@ function M:skip(win, labels)
     return {}
   end
 
-  -- skip all labels if the pattern ends with a backslash
-  -- except if it's escaped
-  if pattern:find("\\$") and not pattern:find("\\\\$") then
+  -- An odd trailing backslash would escape the first byte of our suffix.
+  local trailing = pattern:match("(\\+)$")
+  if trailing and #trailing % 2 == 1 then
     return {}
   end
 
+  local ignorecase = vim.go.ignorecase
+  local literal_backslash = vim.go.cpoptions:find("l", 1, true) ~= nil
   vim.api.nvim_win_call(win, function()
     while #labels > 0 do
-      -- this is needed, since an uppercase label would trigger smartcase
-      local label_group = table.concat(labels, "")
-      if vim.go.ignorecase then
-        label_group = label_group:lower()
+      -- Numeric escapes keep punctuation literal and prevent uppercase labels
+      -- from changing 'smartcase'. With 'cpo-l' only standalone atoms work.
+      local atoms = {}
+      for i, code in ipairs(vim.fn.str2list(table.concat(labels))) do
+        atoms[i] = literal_backslash and "\\%d" .. code or ("\\U%08x"):format(code)
       end
-
-      local p = "\\%(" .. pattern .. "\\)\\m\\zs[" .. label_group .. "]"
+      local group = literal_backslash and "\\%(" .. table.concat(atoms, "\\|") .. "\\)"
+        or "[" .. table.concat(atoms) .. "]"
+      -- Reset magic before closing the group, even if the input used \v.
+      local p = "\\%(" .. pattern .. "\\m\\)\\zs" .. group
       local pos
       ok, pos = pcall(vim.fn.searchpos, p, "cnw")
 
@@ -204,17 +228,14 @@ function M:skip(win, labels)
       local char = vim.fn.strpart(line, pos[2] - 1, 1, true)
 
       local label_count = #labels
+      local lower = ignorecase and vim.fn.tolower(char) or char
+      local upper = ignorecase and vim.fn.toupper(char) or char
       labels = vim.tbl_filter(function(c)
-        -- when ignorecase is set, we need to skip
-        -- both the upper and lower case labels
-        if vim.go.ignorecase then
-          return c:lower() ~= char:lower()
-        end
-        return c ~= char
+        return c ~= lower and c ~= upper
       end, labels)
 
-      -- HACK: this will fail if the pattern is an incomplete regex
-      -- In that case, we skip all labels
+      -- A pattern with its own match boundaries can report a different byte.
+      -- Stop if the lookup did not remove a label.
       if label_count == #labels then
         labels = {}
         break

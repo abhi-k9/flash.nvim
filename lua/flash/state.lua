@@ -198,7 +198,7 @@ function M:find(opts)
 
   if ret then
     for _, m in ipairs(self.results) do
-      if m.pos == ret.pos and m.end_pos == ret.end_pos then
+      if m.win == ret.win and m.pos == ret.pos and m.end_pos == ret.end_pos then
         return m
       end
     end
@@ -281,7 +281,7 @@ function M:_update()
     for _, m in ipairs(state and state.matches or {}) do
       -- Extmarks belong to buffers. If two splits show the same range,
       -- keep the first window's match (the origin is visited first when eligible).
-      local id = m.pos:id(buf) .. m.end_pos:id(buf)
+      local id = m.pos:id(buf, m.end_pos)
       if not done[id] then
         done[id] = true
         table.insert(self.results, m)

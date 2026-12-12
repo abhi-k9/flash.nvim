@@ -1,5 +1,4 @@
 local Labeler = require("flash.labeler")
-local Search = require("flash.search")
 local State = require("flash.state")
 local assert = require("luassert")
 
@@ -33,6 +32,48 @@ describe("labeler", function()
     ]])
     local labels = search("bar"):skip(1000, { "a", "b", "c", "f" })
     assert.same({ "a", "b", "c" }, labels)
+  end)
+
+  it("treats punctuation as literal keys when checking possible continuations", function()
+    set([[ca] ca- ca^ ca\ ca[ cat]])
+    local labels = { "^", "a", "-", "z", "]", "[", "\\", "t" }
+    assert.same({ "a", "z" }, search("ca"):skip(0, labels))
+    set([[ca\ cat]])
+    assert.same({ "[", "z" }, search("ca"):skip(0, { "[", "t", "z" }))
+  end)
+
+  it("handles literal backslashes in collections with cpo-l", function()
+    set([[ca] ca\ cat]])
+    local cpo = vim.o.cpoptions
+    vim.opt.cpoptions:append("l")
+    local labels = search("ca"):skip(0, { "]", "\\", "t", "z" })
+    vim.o.cpoptions = cpo
+    assert.same({ "z" }, labels)
+  end)
+
+  it("keeps labels available after a very magic pattern", function()
+    set("cat bat")
+    assert.same({ "z" }, search([[\v(c|b)a]]):skip(0, { "t", "z" }))
+  end)
+
+  it("honors smartcase in the search text even with uppercase and multibyte labels", function()
+    set("Cat CaÉ")
+    assert.same({ "z" }, search("ca"):skip(0, { "T", "é", "É", "z" }))
+    set("CaT")
+    assert.same({ "z" }, search("Ca"):skip(0, { "T", "z" }))
+  end)
+
+  it("keeps custom inline offsets stable across redraws", function()
+    set("one two three")
+    local before = { 0, -1 }
+    local state =
+      State.new({ ns = "flash_inline", pattern = "two", label = { style = "inline", before = before, after = false } })
+    state:update({ force = true })
+    local marks = vim.api.nvim_buf_get_extmarks(0, state.ns, 0, -1, { type = "virt_text" })
+    state:hide()
+    assert.same({ 0, -1 }, before)
+    assert.same({ 0, -1 }, state.opts.label.before)
+    assert.same(4, marks[1][3])
   end)
 
   it("labels a fold in each split when the folds start on the same line", function()
@@ -82,6 +123,8 @@ describe("labeler", function()
      ]])
     local labels = search("backslash\\"):skip(1000, { "a", "b", "s", "\\" })
     assert.same({}, labels)
+    assert.same({}, search([[foo\\\]]):skip(0, { "a" }))
+    assert.same({ "a" }, search([[foo\\]]):skip(0, { "a" }))
   end)
 
   it("skips label that matches pattern", function()
@@ -101,7 +144,7 @@ describe("labeler", function()
     assert.same({ "a", "b", "p", "w" }, labels)
   end)
 
-  it("considers ignorecase3 when skipping labels", function()
+  it("skips lowercase labels after a matching uppercase continuation", function()
     set([[
        pattern withC
      ]])
@@ -110,7 +153,7 @@ describe("labeler", function()
     assert.same({ "a", "b", "p", "w" }, labels)
   end)
 
-  it("considers ignorecase2 when skipping labels", function()
+  it("skips uppercase labels after a matching lowercase continuation", function()
     set([[
        pattern withc
      ]])
