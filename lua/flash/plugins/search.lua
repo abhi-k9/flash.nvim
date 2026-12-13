@@ -40,6 +40,36 @@ function M.toggle(enabled)
   return M.enabled
 end
 
+-- A smooth scroll can rewind the incsearch view during WinScrolled and
+-- restore it later without another redraw. Only watch an offscreen target.
+-- Stop after half a second or as soon as the input or session changes.
+local function refresh_after_scroll(state)
+  local target = state.target
+  local view = state.cache:get(state.win)
+  if not state.opts.search.incremental or not target or not view then
+    return
+  end
+  local row = target.pos[1]
+  if row >= view.topline and row <= view.botline then
+    return
+  end
+  local win = state.win
+  local remaining = 16
+  local function check()
+    if M.state ~= state or state.target ~= target or state.win ~= win or not vim.api.nvim_win_is_valid(win) then
+      return
+    end
+    if vim.api.nvim_win_get_cursor(win)[1] == row then
+      state:update()
+      vim.api.nvim__redraw({ flush = true })
+    elseif remaining > 1 then
+      remaining = remaining - 1
+      vim.defer_fn(check, 32)
+    end
+  end
+  vim.defer_fn(check, 32)
+end
+
 ---@param check_jump? boolean
 function M.update(check_jump)
   if not M.state then
@@ -54,7 +84,9 @@ function M.update(check_jump)
   if pattern:sub(1, 1) == vim.fn.getcmdtype() then
     pattern = vim.fn.getreg("/") .. pattern:sub(2)
   end
-  M.state:update({ pattern = pattern, check_jump = check_jump })
+  if not M.state:update({ pattern = pattern, check_jump = check_jump }) then
+    refresh_after_scroll(M.state)
+  end
 
   -- Neovim redraws incsearch before CmdlineChanged. Flush the new labels
   -- while the user is still deciding which one to type.

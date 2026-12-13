@@ -19,6 +19,31 @@ describe("command-line search", function()
 
   after_each(child.stop)
 
+  it("refreshes labels when a scroll animation finishes after the last input", function()
+    child.cmd("normal! ggzt")
+    child.lua([[
+      local old = vim.fn.winsaveview()
+      vim.api.nvim_create_autocmd("WinScrolled", {
+        once = true,
+        callback = function()
+          local target = vim.fn.winsaveview()
+          vim.fn.winrestview(old)
+          vim.defer_fn(function() vim.fn.winrestview(target) end, 45)
+        end,
+      })
+    ]])
+    child.type_keys("/needle")
+    assert.is_true(vim.wait(1000, function()
+      local pos = child.fn.screenpos(0, 94, 7)
+      return pos.row > 0 and child.fn.screenstring(pos.row, pos.col):match("^%a$") ~= nil
+    end, 20))
+    local pos = child.fn.screenpos(0, 94, 7)
+    child.type_keys(child.fn.screenstring(pos.row, pos.col))
+    assert.is_true(vim.wait(1000, function()
+      return child.fn.mode() == "n" and vim.deep_equal({ 94, 0 }, child.api.nvim_win_get_cursor(0))
+    end, 10))
+  end)
+
   for _, direction in ipairs({ "/", "?" }) do
     it("accepts the displayed label after " .. direction .. " scrolls to a match", function()
       child.cmd(direction == "/" and "normal! ggzt" or "normal! Gzb")
