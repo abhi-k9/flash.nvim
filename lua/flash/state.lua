@@ -26,6 +26,7 @@ local Util = require("flash.util")
 ---@field pos Pos Cursor position captured when this window became the search origin.
 ---@field results Flash.Match[]
 ---@field target? Flash.Match
+---@field selected? Flash.Match Match chosen during the last input loop.
 ---@field pattern Flash.Pattern
 ---@field opts Flash.State.Config
 ---@field labeler fun(matches:Flash.Match[], state:Flash.State)
@@ -155,6 +156,7 @@ function M:jump(target)
     match = self.target
   end
   if match then
+    self.selected = match
     if self.opts.action then
       self.opts.action(match, self)
     else
@@ -458,6 +460,7 @@ end
 
 ---@param opts? Flash.Step.Options
 function M:loop(opts)
+  self.selected = nil
   while self:step(opts) do
   end
   self:hide()

@@ -27,8 +27,13 @@ function M.setup()
     return
   end
   M._did_setup = true
-  vim.on_key(function(key)
-    if key == "." and vim.fn.reg_executing() == "" and vim.fn.reg_recording() == "" then
+  vim.on_key(function(key, typed)
+    -- Replay keys have no typed bytes. A new keystroke in the same input
+    -- batch starts a separate command, even before the scheduled reset.
+    if typed ~= "" then
+      M.is_repeat = false
+    end
+    if key == "." and vim.fn.mode(1) == "n" and vim.fn.reg_executing() == "" and vim.fn.reg_recording() == "" then
       -- The mapping runs before the scheduled reset. A later, manually
       -- invoked command should start a fresh state.
       M.is_repeat = true
