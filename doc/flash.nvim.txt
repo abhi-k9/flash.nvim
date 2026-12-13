@@ -396,6 +396,12 @@ SEARCH AND CHARACTER MOTIONS ~
     to toggle Flash labels. Pick a label to jump or press `<Enter>` to finish a
     normal search. To start with labels enabled, set
     `modes = { search = { enabled = true } }` in your options.
+    Flash refreshes labels if smooth scrolling finishes after the last key.
+- **Repeat a local edit.** With the default `s` mapping, `ds:<Enter>`
+    deletes through the next colon. Move to a similar line and press `.`
+    to repeat from there. A repeat stops if it would need to wrap or
+    reverse direction. Choosing a different labeled target can still
+    require another choice.
 - **Find a character.** Type `fx` to land on the next `x`, or `tx` to stop
     just before it. `Fx` and `Tx` search backwards. Flash’s default character
     motions can cross lines. Set `modes.char.multi_line = false` to keep them
