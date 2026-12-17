@@ -1,5 +1,5 @@
 *flash.nvim.txt*                                               flash.nvim docs
-                                   For Neovim    Last change: 2026 December 16
+                                   For Neovim    Last change: 2026 December 17
 
 ==============================================================================
 Table of Contents                               *flash.nvim-table-of-contents*
@@ -457,6 +457,16 @@ YANK TEXT FROM ANOTHER WINDOW ~
 Here `y` starts the operator. The installation example maps `r` to
 `require("flash").remote()` in operator-pending mode and `R` to
 `require("flash").treesitter_search()` in operator-pending and Visual modes.
+
+Press `Esc` or `Ctrl-C` to cancel a pending motion. If the destination closes,
+switches buffers or changes text before the motion, Flash cancels the
+operation. Start again to pick a fresh match. Renaming the same buffer is safe.
+A change that has already entered Insert mode keeps edits made so far, just
+like a local change.
+
+Flash restores a split’s saved cursor and scroll position only while that
+split still shows its original buffer. If the original split closes or switches
+buffers, Flash leaves focus at the destination.
 
 With `clipboard=unnamedplus`, an ordinary `yr` yank updates both the clipboard
 and register `0`. Start with `"+yr` to write only to the clipboard. The same

@@ -69,6 +69,26 @@ All module paths below are relative to `lua/flash/`.
 | Character motions and repeats | `plugins/char.lua` handles the motion, repeat keys, and cursor events during animated scrolling. | `tests/char_spec.lua` compares mapped deletes with native Neovim motions. |
 | Treesitter selections and remote operators | `plugins/treesitter.lua` builds nested ranges. `jump.lua` selects a range or replays the operator in its destination window. | `tests/treesitter_spec.lua` checks range labels and register types. `tests/search/jump_spec.lua` exercises operator mappings and window restoration. `tests/search/remote_spec.lua` compares register contents, clipboard writes and `TextYankPost` with native operations in an attached UI. |
 
+## Follow a remote operator
+
+With `dr`, the first `d` is pending in the origin. After the label,
+`jump.lua` cancels that operator, moves to the target and replays the
+register, count and operator as literal keys. Neovim handles the motion,
+including mapped text objects. For a Treesitter range, the selection
+already supplies the motion.
+
+Keep the window, buffer and change counter from the match's cache snapshot.
+A callback can replace the buffer in the same split, including between
+keys of a replay. A change entering Insert mode advances the change
+counter itself, so only the window and buffer identities still apply.
+`util.lua` saves each split's view separately, even for two views of one
+buffer.
+
+Run `./scripts/test tests/search/remote_spec.lua` after changing this path.
+Exercise both a label and motion in one input batch and a motion sent
+after Neovim reports operator-pending mode. Check the next native command
+too. An obsolete key listener can interfere with an unrelated operation.
+
 ## Run the tests
 
 Run these commands from the repository root. The test bootstrap uses Neovim,
