@@ -129,6 +129,15 @@ describe("remote registers", function()
         local buf = vim.api.nvim_win_get_buf(target)
         vim.bo[buf].filetype = "lua"
         vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "local foo = 1" })
+        -- A scrollbar refresh can toggle Visual/Select twice before
+        -- Neovim processes the queued register and operator.
+        vim.api.nvim_create_autocmd("ModeChanged", {
+          pattern = "*:v",
+          once = true,
+          callback = vim.schedule_wrap(function()
+            vim.cmd("noautocmd normal! " .. vim.keycode("<C-g><C-g>"))
+          end),
+        })
       ]])
       child.type_keys(prefix .. "yRfo")
       local label = child.lua([[

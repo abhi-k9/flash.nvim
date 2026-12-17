@@ -140,9 +140,15 @@ function M.remote_op(match, state, replay)
     -- Scheduled callbacks can run before typeahead. Wait for the replay
     -- to start so 'selection' stays inclusive until the operator uses it.
     local ns = vim.api.nvim_create_namespace("flash_remote")
-    vim.on_key(function()
+    local first = replay:sub(1, 1)
+    vim.on_key(function(key, typed)
+      -- A scheduled refresh can run :normal! before our queued keys.
+      -- Ignore its synthetic input, but release the listener on interruption.
+      if key ~= first and typed == "" and key ~= Util.ESC and key ~= vim.keycode("<C-c>") then
+        return
+      end
       vim.on_key(nil, ns)
-      if state.opts.jump.pos == "range" or not motion then
+      if key == first and (state.opts.jump.pos == "range" or not motion) then
         M.fix_selection()
       end
       if state.opts.remote_op.restore then
