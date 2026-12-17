@@ -55,47 +55,32 @@ end
 -- use the returned closure to restore cursor positions, scrolling, and focus.
 function M.save_layout()
   local current_win = vim.api.nvim_get_current_win()
-  local wins = M.layout_wins()
-  ---@type table<window, table>
-  local state = {}
-  for _, win in pairs(wins) do
-    state[win] = vim.api.nvim_win_call(win, vim.fn.winsaveview)
+  local origin = vim.api.nvim_get_current_buf()
+  local views = {}
+  for _, win in pairs(M.layout_wins()) do
+    views[win] = {
+      buf = vim.api.nvim_win_get_buf(win),
+      view = vim.api.nvim_win_call(win, vim.fn.winsaveview),
+    }
+  end
+  local function owns(win, buf)
+    return vim.api.nvim_win_is_valid(win) and vim.api.nvim_win_get_buf(win) == buf
   end
   return function()
-    for win, s in pairs(state) do
-      if vim.api.nvim_win_is_valid(win) then
-        local buf = vim.api.nvim_win_get_buf(win)
-        -- never restore terminal buffers to prevent flickering
-        if vim.bo[buf].buftype ~= "terminal" then
-          pcall(vim.api.nvim_win_call, win, function()
-            vim.fn.winrestview(s)
-          end)
-        end
+    -- A split can outlive its buffer. Names can change and two splits can
+    -- show the same buffer with different views, so compare both handles.
+    for win, saved in pairs(views) do
+      if owns(win, saved.buf) and vim.bo[saved.buf].buftype ~= "terminal" then
+        vim.api.nvim_win_call(win, function()
+          vim.fn.winrestview(saved.view)
+        end)
       end
     end
-    -- The user can close the origin while a remote change is still in Insert mode.
-    if vim.api.nvim_win_is_valid(current_win) then
+    views = {}
+    if owns(current_win, origin) then
       vim.api.nvim_set_current_win(current_win)
     end
-    state = {}
   end
-end
-
----@param done fun():boolean
----@param on_done fun()
-function M.on_done(done, on_done)
-  local check = assert(vim.uv.new_check())
-  local fn = function()
-    if check:is_closing() then
-      return
-    end
-    if done() then
-      check:stop()
-      check:close()
-      on_done()
-    end
-  end
-  check:start(vim.schedule_wrap(fn))
 end
 
 return M

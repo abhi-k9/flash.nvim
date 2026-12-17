@@ -12,9 +12,6 @@ local new_search_state = vim.fn.has("nvim-0.13") == 1
 local function _ffi()
   if not C then
     local ffi = require("ffi")
-    ffi.cdef([[
-      int no_mapping;
-    ]])
     if new_search_state then
       ffi.cdef([[
         typedef struct {
@@ -75,11 +72,6 @@ end
 
 function M.save_incsearch_state()
   incsearch_state.match_lines, incsearch_state.match_endcol = _get_search_state()
-end
-
-function M.mappings_enabled()
-  _ffi()
-  return C.no_mapping == 0
 end
 
 function M.restore_incsearch_state()
