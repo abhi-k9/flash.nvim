@@ -1,5 +1,5 @@
 *flash.nvim.txt*                                               flash.nvim docs
-                                   For Neovim    Last change: 2026 December 11
+                                   For Neovim    Last change: 2026 December 16
 
 ==============================================================================
 Table of Contents                               *flash.nvim-table-of-contents*
@@ -457,6 +457,19 @@ YANK TEXT FROM ANOTHER WINDOW ~
 Here `y` starts the operator. The installation example maps `r` to
 `require("flash").remote()` in operator-pending mode and `R` to
 `require("flash").treesitter_search()` in operator-pending and Visual modes.
+
+With `clipboard=unnamedplus`, an ordinary `yr` yank updates both the clipboard
+and register `0`. Start with `"+yr` to write only to the clipboard. The same
+distinction applies to `"*` with `clipboard=unnamed`. A count before the
+operator carries through to the destination motion. For example, type `2yr`,
+choose a label, then type `w` to yank two words.
+
+Neovim reports the same `v:register` for an implicit clipboard and an explicit
+choice of that clipboard. Flash checks the pending command in `'showcmd'` for a
+register prefix. If the prefix is hidden (for example, with `set noshowcmd`) or
+truncated, Flash treats the default register as implicit. In that case an
+explicit clipboard yank can also update register `0`. Named registers and the
+black-hole register remain unambiguous.
 
 
 API                                                *flash.nvim-flash.nvim-api*

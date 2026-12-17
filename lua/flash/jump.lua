@@ -3,6 +3,28 @@ local Pos = require("flash.search.pos")
 local Util = require("flash.util")
 local M = {}
 
+-- v:register includes the implicit clipboard choice. Only an explicit
+-- prefix belongs in the replay: even "" changes small-delete handling.
+local function register_prefix()
+  local reg = vim.v.register
+  local prefix = '"' .. reg
+  if reg ~= '"' and reg ~= "+" and reg ~= "*" then
+    return prefix
+  end
+  if vim.api.nvim_eval_statusline("%S", {}).str:find(prefix, 1, true) then
+    return prefix
+  end
+  -- With 'noshowcmd' a prefix matching the default is ambiguous. Prefer
+  -- native implicit writes, but keep an explicit non-default clipboard.
+  local clipboard = vim.opt.clipboard:get()
+  if vim.tbl_contains(clipboard, "unnamedplus") then
+    return reg == "*" and prefix or ""
+  elseif vim.tbl_contains(clipboard, "unnamed") then
+    return reg == "+" and prefix or ""
+  end
+  return reg == '"' and "" or prefix
+end
+
 ---@param match Flash.Match
 ---@param state Flash.State
 ---@return Flash.Match?
@@ -11,23 +33,30 @@ function M.jump(match, state)
   if not vim.api.nvim_win_is_valid(match.win) then
     return
   end
-  local register = vim.v.register
+  -- The jump-list mark clears the pending command display and count.
+  local mode = vim.fn.mode(true)
+  local is_op = mode:sub(1, 2) == "no"
+  local replay
+  if is_op and (state.opts.remote_op.motion or match.win ~= vim.api.nvim_get_current_win()) then
+    local prefix = register_prefix()
+    -- A Visual range is already complete. Only a new motion takes a count.
+    if state.opts.jump.pos ~= "range" and state.opts.remote_op.motion ~= false and vim.v.count > 0 then
+      prefix = prefix .. vim.v.count
+    end
+    replay = prefix .. vim.v.operator
+  end
   -- add to jump list
   if state.opts.jump.jumplist then
     vim.cmd("normal! m'")
   end
 
-  local mode = vim.fn.mode(true)
-  local is_op = mode:sub(1, 2) == "no"
-  local is_visual = mode:sub(1, 1) == "v"
-
-  if is_op and (state.opts.remote_op.motion or match.win ~= vim.api.nvim_get_current_win()) then
-    -- use our special logic for remote operator pending mode
-    return M.remote_op(match, state, register)
+  if replay then
+    return M.remote_op(match, state, replay)
   end
 
   -- change window if needed
   if match.win ~= vim.api.nvim_get_current_win() then
+    local is_visual = mode:sub(1, 1) == "v"
     if is_visual then
       -- cancel visual mode in the current window,
       -- to avoid issues with the remote window
@@ -63,10 +92,9 @@ end
 -- Cancel the pending operator and re-trigger it in the remote window.
 ---@param match Flash.Match
 ---@param state Flash.State
----@param register string
+---@param replay string Literal register prefix, count and operator.
 ---@return Flash.Match?
-function M.remote_op(match, state, register)
-  local operator = vim.v.operator
+function M.remote_op(match, state, replay)
   Util.exit()
   -- Wait for the original operator to cancel before selecting in the destination.
   vim.schedule(function()
@@ -126,7 +154,7 @@ function M.remote_op(match, state, register)
 
     -- Replay literally. Deleting an operator mapping can also remove
     -- unrelated Visual or operator-pending mappings of the same key.
-    vim.api.nvim_feedkeys('"' .. register .. operator, "ni", false)
+    vim.api.nvim_feedkeys(replay, "ni", false)
   end)
 end
 
@@ -145,13 +173,17 @@ function M.restore_remote(state)
       M.restore_remote(state)
     end)
 
-  -- wait till operator pending mode ends
+  -- Polling from a scheduled check can swallow Ctrl-C while Neovim 0.12
+  -- waits for a motion. Recheck after the transition, including changes
+  -- that enter Insert mode or motions that switch forced motion type.
   elseif vim.fn.mode(true):sub(1, 2) == "no" then
-    return Util.on_done(function()
-      return vim.fn.mode(true):sub(1, 2) ~= "no"
-    end, function()
-      M.restore_remote(state)
-    end)
+    vim.api.nvim_create_autocmd("ModeChanged", {
+      pattern = "no*:*",
+      once = true,
+      callback = vim.schedule_wrap(function()
+        M.restore_remote(state)
+      end),
+    })
 
   -- restore after making edits
   elseif vim.fn.mode() == "i" and vim.v.operator == "c" then
