@@ -67,7 +67,7 @@ All module paths below are relative to `lua/flash/`.
 | Label placement and rendering | `labeler.lua` withholds labels that could extend a pattern. `highlight.lua` combines labels at a shared byte. `rainbow.lua` assigns colors for nested ranges. | `tests/search/labels_spec.lua` exercises conflicting keys and folded matches. |
 | Search while typing `/` or `?` | `plugins/search.lua` handles command-line events. The redraw callback in `state.lua` keeps the previous labels available until it can interpret the next key. `hacks.lua` reads Neovim's internal match bounds. | `tests/search/cmdline_spec.lua` reads a label from the screen and types it. |
 | Character motions and repeats | `plugins/char.lua` handles the motion, repeat keys, and cursor events during animated scrolling. | `tests/char_spec.lua` compares mapped deletes with native Neovim motions. |
-| Treesitter selections and remote operators | `plugins/treesitter.lua` builds nested ranges. `jump.lua` selects a range or replays the operator in its destination window. | `tests/treesitter_spec.lua` checks range labels and register types. `tests/search/jump_spec.lua` exercises operator mappings and window restoration. |
+| Treesitter selections and remote operators | `plugins/treesitter.lua` builds nested ranges. `jump.lua` selects a range or replays the operator in its destination window. | `tests/treesitter_spec.lua` checks range labels and register types. `tests/search/jump_spec.lua` exercises operator mappings and window restoration. `tests/search/remote_spec.lua` compares register contents, clipboard writes and `TextYankPost` with native operations in an attached UI. |
 
 ## Run the tests
 
