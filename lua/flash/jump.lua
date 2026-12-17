@@ -312,6 +312,11 @@ function M.remote_op(match, state, replay)
         return ""
       end
       if phase == "replay" then
+        -- A UI refresh can use :normal! to toggle Visual/Select before
+        -- typeahead. Only enforce the byte sequence once our keys start.
+        if next_byte == 1 and typed == "" and key ~= keys:sub(1, 1) then
+          return
+        end
         -- A consumed or interrupted prefix must not leave its suffix to
         -- run as a fresh command. Only the motion can be remapped.
         if vim.fn.mode(1) ~= expected or typed ~= "" or key ~= keys:sub(next_byte, next_byte) then

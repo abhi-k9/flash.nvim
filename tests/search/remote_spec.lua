@@ -574,4 +574,24 @@ describe("remote ownership", function()
     assert.same("foo ", child.fn.getreg("a"))
     clean()
   end)
+
+  it("allows a late Visual refresh before the first replay byte", function()
+    child.lua([[
+      vim.keymap.set("o", "r", function() require("flash").remote({ jump = { pos = "range" } }) end)
+      api.nvim_create_autocmd("ModeChanged", {
+        pattern = "*:v",
+        once = true,
+        callback = vim.schedule_wrap(function()
+          -- Run after Flash queues the prefix, before typeahead is read.
+          vim.schedule(function()
+            vim.cmd("noautocmd normal! " .. vim.keycode("<C-g><C-g>"))
+          end)
+        end),
+      })
+    ]])
+    child.type_keys(label('"ay'))
+    restored(origin)
+    assert.same("fo", child.fn.getreg("a"))
+    clean()
+  end)
 end)
