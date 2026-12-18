@@ -1,5 +1,8 @@
 blank_issues_enabled: false
 contact_links:
-  - name: Ask a question
-    url: https://github.com/folke/flash.nvim/discussions
-    about: Use Github discussions instead
+  - name: Fork documentation
+    url: https://github.com/abhi-k9/flash.nvim#readme
+    about: Check setup and usage for the maintained fork.
+  - name: Contributor guide
+    url: https://github.com/abhi-k9/flash.nvim/blob/main/CONTRIBUTING.md
+    about: Reproduce a problem and run the local tests.
