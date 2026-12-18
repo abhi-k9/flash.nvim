@@ -6,20 +6,20 @@ body:
   - type: markdown
     attributes:
       value: |
-        **Before** reporting an issue, make sure to read the [documentation](https://github.com/folke/flash.nvim)
-        and search [existing issues](https://github.com/folke/flash.nvim/issues).
+        Check the [fork documentation](https://github.com/abhi-k9/flash.nvim#readme)
+        and use the [contributor guide](https://github.com/abhi-k9/flash.nvim/blob/main/CONTRIBUTING.md)
+        to reproduce the problem on the latest fork revision.
 
-        Usage questions such as ***"How do I...?"*** belong in [Discussions](https://github.com/folke/flash.nvim/discussions) and will be closed.
+        Only report a problem [upstream](https://github.com/folke/flash.nvim/issues)
+        if you can reproduce it with the upstream plugin too.
   - type: checkboxes
     attributes:
-      label: Did you check docs and existing issues?
+      label: Did you check the fork documentation and version?
       description: Make sure you checked all of the below before submitting an issue
       options:
         - label: I have read all the flash.nvim docs
           required: true
         - label: I have updated the plugin to the latest version before submitting this issue
-          required: true
-        - label: I have searched the existing issues of flash.nvim
           required: true
         - label: I have searched the existing issues of plugins related to this issue
           required: true
