@@ -1,5 +1,7 @@
 local Search = require("flash.search")
 local State = require("flash.state")
+local assert = require("luassert")
+local set = dofile("tests/buffer.lua")
 
 describe("search", function()
   before_each(function()
@@ -16,15 +18,6 @@ describe("search", function()
     local state = State.new(opts)
     local win = vim.api.nvim_get_current_win()
     return Search.new(win, state)
-  end
-
-  local function set(text, pos)
-    local lines = vim.split(vim.trim(text), "\n")
-    lines = vim.tbl_map(function(line)
-      return vim.trim(line)
-    end, lines)
-    vim.api.nvim_buf_set_lines(1, 0, -1, false, lines)
-    vim.api.nvim_win_set_cursor(0, pos or { 1, 0 })
   end
 
   it("finds matches", function()
@@ -52,5 +45,15 @@ describe("search", function()
     local match = get_search("needle"):find({ pos = pos, forward = false, wrap = false })
     assert.same({ 1, 0 }, match.pos)
     assert.same({ 3, 0 }, pos)
+  end)
+
+  it("stops a counted search on the first miss", function()
+    local search = get_search("missing")
+    local calls = 0
+    search._next = function()
+      calls = calls + 1
+    end
+    assert.is_nil(search:find({ count = 1000, wrap = false }))
+    assert.same(1, calls)
   end)
 end)

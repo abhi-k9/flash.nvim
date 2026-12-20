@@ -263,12 +263,12 @@ function M.remote_op(match, state, replay)
           end
           return
         elseif ev.event == "ModeChanged" then
-          local mode = vim.v.event.new_mode
-          if mode:sub(1, 2) == "no" then
+          local new_mode = vim.v.event.new_mode
+          if new_mode:sub(1, 2) == "no" then
             phase = "motion"
-          elseif mode:sub(1, 1) == "i" and operator == "c" then
+          elseif new_mode:sub(1, 1) == "i" and operator == "c" then
             phase = "insert"
-          elseif mode == "n" then
+          elseif new_mode == "n" then
             phase = "done"
           end
           -- In Neovim 0.12, getchar() also calls on_key. Advance the
@@ -407,8 +407,7 @@ function M._jump(match, state, opts)
       offset = 1
     end
 
-    pos = Pos(require("flash.util").offset_pos(vim.api.nvim_win_get_buf(match.win), pos, { 0, offset or 0 }))
-    pos[2] = math.max(0, pos[2])
+    pos = Pos(Util.offset_pos(vim.api.nvim_win_get_buf(match.win), pos, { 0, offset or 0 }))
 
     vim.api.nvim_win_set_cursor(match.win, pos)
   end

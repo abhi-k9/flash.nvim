@@ -1,21 +1,22 @@
-#!/usr/bin/env -S nvim -l
+-- scripts/test supplies the three pinned runtimes before any spec paths.
+for _ = 1, 3 do
+  vim.opt.rtp:prepend(table.remove(arg, 1))
+end
+vim.opt.rtp:prepend(vim.fn.getcwd())
+require("flash").setup()
 
-vim.env.LAZY_STDPATH = ".tests"
-vim.env.LAZY_PATH = vim.fs.normalize("~/projects/lazy.nvim")
-
-if vim.fn.isdirectory(vim.env.LAZY_PATH) == 1 then
-  loadfile(vim.env.LAZY_PATH .. "/bootstrap.lua")()
-else
-  load(vim.fn.system("curl -s https://raw.githubusercontent.com/folke/lazy.nvim/main/bootstrap.lua"), "bootstrap.lua")()
+local files = #arg > 0 and arg or vim.fn.globpath("tests", "**/*_spec.lua", true, true)
+assert(#files > 0, "No Flash specs found")
+for _, file in ipairs(files) do
+  assert(vim.fn.filereadable(file) == 1 and file:match("_spec%.lua$"), "Expected a *_spec.lua file: " .. file)
 end
 
--- Register this checkout as the plugin under test. scripts/test and
--- scripts/docs share this isolated runtime and its dependencies.
-require("lazy.minit").setup({
-  spec = {
-    {
-      dir = vim.uv.cwd(),
-      opts = {},
-    },
+local test = require("mini.test")
+test.setup({
+  collect = {
+    find_files = function()
+      return files
+    end,
   },
 })
+test.run()

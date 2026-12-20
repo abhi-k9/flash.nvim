@@ -1,17 +1,9 @@
 local Search = require("flash.search")
 local State = require("flash.state")
 local assert = require("luassert")
+local set = dofile("tests/buffer.lua")
 
 describe("search", function()
-  local function set(text, pos)
-    local lines = vim.split(vim.trim(text), "\n")
-    lines = vim.tbl_map(function(line)
-      return vim.trim(line)
-    end, lines)
-    vim.api.nvim_buf_set_lines(1, 0, -1, false, lines)
-    vim.api.nvim_win_set_cursor(0, pos or { 1, 0 })
-  end
-
   before_each(function()
     vim.opt.ignorecase = true
     vim.opt.smartcase = true

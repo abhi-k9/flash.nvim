@@ -1,5 +1,7 @@
 local Search = require("flash.search")
 local State = require("flash.state")
+local assert = require("luassert")
+local set = dofile("tests/buffer.lua")
 
 describe("search.view", function()
   before_each(function()
@@ -15,15 +17,6 @@ describe("search.view", function()
     local win = vim.api.nvim_get_current_win()
     local search = Search.new(win, state)
     return search:get()
-  end
-
-  local function set(text, pos)
-    local lines = vim.split(vim.trim(text), "\n")
-    lines = vim.tbl_map(function(line)
-      return vim.trim(line)
-    end, lines)
-    vim.api.nvim_buf_set_lines(1, 0, -1, false, lines)
-    vim.api.nvim_win_set_cursor(0, pos or { 1, 0 })
   end
 
   it("drops matches and clears marks when a floating window closes", function()
@@ -191,21 +184,6 @@ describe("search.view", function()
     }, matches)
   end)
 
-  it("handles ^", function()
-    set([[
-      foobar
-      line1
-      line2
-    ]])
-
-    local matches = get_matches("^")
-    assert.same({
-      { win = 1000, pos = { 1, 0 }, end_pos = { 1, 0 } },
-      { win = 1000, pos = { 2, 0 }, end_pos = { 2, 0 } },
-      { win = 1000, pos = { 3, 0 }, end_pos = { 3, 0 } },
-    }, matches)
-  end)
-
   it("handles ^.\\?", function()
     set([[
       foobar
@@ -250,5 +228,61 @@ describe("search.view", function()
       { win = 1000, pos = { 1, 0 }, end_pos = { 1, 2 } },
       { win = 1000, pos = { 3, 0 }, end_pos = { 3, 2 } },
     }, matches)
+  end)
+
+  it("uses the command's prefix in the status line with the float disabled", function()
+    local state = State.new({ prompt = { enabled = false, prefix = { { "Find " } } } })
+    local text
+    state.get_char = function()
+      text = require("flash").prompt()
+      return "!"
+    end
+    state:loop({ actions = {
+      ["!"] = function()
+        return false
+      end,
+    } })
+    assert.same("Find ", text)
+    assert.same("", require("flash").prompt())
+  end)
+
+  it("releases the prompt and highlights when an action raises an error", function()
+    set("one")
+    local state = State.new({ pattern = "one" })
+    state.get_char = function()
+      return "!"
+    end
+    local ok, err = pcall(state.loop, state, {
+      actions = {
+        ["!"] = function()
+          error("action failed")
+        end,
+      },
+    })
+    local visible = state.visible
+    local prompt = require("flash").prompt()
+    local marks = vim.api.nvim_buf_get_extmarks(0, state.ns, 0, -1, {})
+    state:hide()
+    require("flash.prompt").hide()
+    assert.is_false(ok)
+    assert.matches("action failed", err)
+    assert.is_false(visible)
+    assert.same("", prompt)
+    assert.same({}, marks)
+  end)
+
+  it("does not close a prompt window reused for another buffer", function()
+    local prompt = require("flash.prompt")
+    prompt.set("one", require("flash.config").prompt)
+    local win = prompt.win
+    local replacement = vim.api.nvim_create_buf(false, true)
+    vim.api.nvim_win_set_buf(win, replacement)
+    prompt.hide()
+    local kept = vim.api.nvim_win_is_valid(win)
+    if kept then
+      vim.api.nvim_win_close(win, true)
+    end
+    vim.api.nvim_buf_delete(replacement, { force = true })
+    assert.is_true(kept)
   end)
 end)

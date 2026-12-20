@@ -7,6 +7,25 @@ describe("unicode", function()
   it("splits labels", function()
     local state = State.new({ labels = labels })
     assert.same({ "😅", "😀", "🏇", "🐎", "🐴", "🐵", "🐒" }, state:labels())
+    state:hide()
+  end)
+
+  it("highlights the entire last character, including combining marks", function()
+    local accent = "e" .. vim.fn.nr2char(0x301)
+    vim.api.nvim_buf_set_lines(0, 0, -1, false, { "猫 " .. accent .. " z" })
+    local state = State.new({
+      pattern = "猫\\|" .. accent,
+      search = { mode = "search" },
+      highlight = { backdrop = false },
+    })
+    local ends = {}
+    for _, mark in ipairs(vim.api.nvim_buf_get_extmarks(0, state.ns, 0, -1, { details = true })) do
+      if mark[4].end_col then
+        ends[mark[3]] = mark[4].end_col
+      end
+    end
+    state:hide()
+    assert.same({ [0] = 3, [4] = 7 }, ends)
   end)
 
   it("erases one character and recognizes a multibyte trigger", function()

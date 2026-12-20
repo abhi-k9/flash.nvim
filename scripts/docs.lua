@@ -1,3 +1,4 @@
+vim.opt.rtp:prepend(arg[1])
 local Docs = require("lazy.docs")
 
 local M = {}
@@ -6,10 +7,9 @@ local M = {}
 -- README blocks. Edit the defaults or suggested spec at their definitions.
 function M.update()
   local config = Docs.extract("lua/flash/config.lua", "\nlocal defaults = ({.-\n})")
-  config = config:gsub("%s*debug = false.\n", "\n")
   Docs.save({
     config = config,
-    setup = Docs.extract("lua/flash/docs.lua", "function M%.suggested%(%)\n%s*return (.-)\nend"),
+    setup = Docs.extract("scripts/docs.lua", "function M%.suggested%(%)\n%s*return (.-)\nend"),
   })
 end
 

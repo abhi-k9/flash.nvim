@@ -23,7 +23,6 @@ local Pos = require("flash.search.pos")
 ---@field win number
 ---@field get fun(self, opts?: {from?:Pos, to?:Pos}): Flash.Match[]
 ---@field find fun(self, opts?: Flash.Match.Find): Flash.Match?
----@field labels fun(self, labels: string[]): string[]
 ---@field update? fun(self)
 
 ---@class Flash.Matcher.Custom: Flash.Matcher
@@ -78,6 +77,9 @@ end
 
 ---@param opts? Flash.Match.Find
 function M:find(opts)
+  if #self.matches == 0 then
+    return
+  end
   opts = M.defaults(opts)
 
   if opts.count == 0 then
@@ -134,11 +136,6 @@ function M:find(opts)
     idx = (idx - 1) % #self.matches + 1
   end
   return self.matches[idx]
-end
-
----@param labels string[]
-function M:labels(labels)
-  return labels
 end
 
 ---@param opts? {from?:Pos, to?:Pos}

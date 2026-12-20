@@ -105,9 +105,14 @@ function M:find(opts)
   local ret
 
   self:_call(opts.pos, function()
-    for _ = 1, math.max(opts.count, 1) do
+    for i = 1, math.max(opts.count, 1) do
       ret = self:_next(flags)
-      flags = flags:gsub("c", "")
+      if not ret then
+        break
+      end
+      if i == 1 then
+        flags = flags:gsub("c", "")
+      end
     end
   end)
 

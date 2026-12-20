@@ -7,7 +7,6 @@ local M = {}
 ---@field ns? string
 ---@field config? fun(opts:Flash.Config)
 local defaults = {
-  -- labels = "abcdefghijklmnopqrstuvwxyz",
   labels = "asdfghjklqwertyuiopzxcvbnm",
   treesitter = {
     -- Select whole lines for these parser node types in Treesitter range jumps.
@@ -45,9 +44,7 @@ local defaults = {
         return not vim.api.nvim_win_get_config(win).focusable
       end,
     },
-    -- Optional trigger character that needs to be typed before
-    -- a jump label can be used. It's NOT recommended to set this,
-    -- unless you know what you're doing
+    -- Optional character to type between the search pattern and a label.
     trigger = "",
     -- Maximum number of characters in the pattern. At this length, all
     -- labels become available. Typing another character ends the search.
@@ -173,9 +170,6 @@ local defaults = {
           and vim.v.count == 0
           and vim.fn.reg_executing() == ""
           and vim.fn.reg_recording() == ""
-
-        -- Show jump labels only in operator-pending mode
-        -- opts.jump_labels = vim.v.count == 0 and vim.fn.mode(true):find("o")
       end,
       -- hide after jump when not using jump labels
       autohide = false,
@@ -201,9 +195,6 @@ local defaults = {
           -- clever-f style
           [motion:lower()] = "next",
           [motion:upper()] = "prev",
-          -- jump2d style: same case goes next, opposite case goes prev
-          -- [motion] = "next",
-          -- [motion:match("%l") and motion:upper() or motion:lower()] = "prev",
         }
       end,
       search = { wrap = false },
@@ -273,13 +264,13 @@ local options
 
 ---@param opts? Flash.Config
 function M.setup(opts)
-  opts = opts or {}
+  opts = vim.deepcopy(opts or {})
   opts.mode = nil
   options = {}
   options = M.get(opts)
 
   require("flash.plugins.search").setup()
-  if options.modes.char.enabled then
+  if options.modes.char.enabled or package.loaded["flash.plugins.char"] then
     require("flash.plugins.char").setup()
   end
 end
@@ -315,25 +306,30 @@ function M.get(...)
     end
   end
 
-  -- backward compatibility
-  for _, o in ipairs(all) do
+  -- Normalize legacy syntax at its own precedence, without modifying the
+  -- caller's options or inherited defaults.
+  for i, o in ipairs(all) do
     if o.highlight and o.highlight.label then
-      o.label = vim.tbl_deep_extend("force", o.label or {}, o.highlight.label)
-      ---@diagnostic disable-next-line: no-unknown
-      o.highlight.label = nil
+      local copy = vim.deepcopy(o)
+      copy.label = vim.tbl_deep_extend("force", copy.label or {}, copy.highlight.label)
+      copy.highlight.label = nil
+      all[i] = copy
       vim.notify_once("flash: `opts.highlight.label` is deprecated, use `opts.label` instead", vim.log.levels.WARN)
-    end
-    for _, field in ipairs({ "autohide", "jump_labels" }) do
-      if type(o[field]) == "function" then
-        local motion = require("flash.plugins.char").motion
-        ---@diagnostic disable-next-line: no-unknown
-        o[field] = o[field](motion)
-      end
     end
   end
 
+  -- Deep merges retain references to lists. A callback can edit them, so
+  -- give it a private result and keep motion functions for the next call.
   local ret = vim.tbl_deep_extend("force", unpack(all))
   ---@cast ret Flash.State.Config
+  if type(ret.config) == "function" then
+    ret = vim.deepcopy(ret)
+  end
+  for _, field in ipairs({ "autohide", "jump_labels" }) do
+    if type(ret[field]) == "function" then
+      ret[field] = ret[field](require("flash.plugins.char").motion)
+    end
+  end
 
   -- Dynamic settings (for example, char labels during macro playback) see
   -- the final options and the editor mode at the time the command runs.

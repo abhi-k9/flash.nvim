@@ -2,20 +2,9 @@ local Jump = require("flash.jump")
 local Pos = require("flash.search.pos")
 local State = require("flash.state")
 local assert = require("luassert")
+local set = dofile("tests/buffer.lua")
 
 describe("jump", function()
-  local function set(text, pos)
-    local lines = vim.split(vim.trim(text), "\n")
-    lines = vim.tbl_map(function(line)
-      return vim.trim(line)
-    end, lines)
-    if vim.fn.mode() == "v" then
-      vim.cmd("normal! v")
-    end
-    vim.api.nvim_buf_set_lines(1, 0, -1, false, lines)
-    vim.api.nvim_win_set_cursor(0, pos or { 1, 0 })
-  end
-
   ---@param match Flash.Match
   ---@param opts? Flash.State.Config
   local function jump(match, opts)

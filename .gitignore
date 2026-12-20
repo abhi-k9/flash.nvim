@@ -1,9 +1,7 @@
 *.log
-/.repro
-/.tests
-/build
-/debug
+*.sw?
+*~
+/.tests/
 /doc/tags
-foo.*
-node_modules
-tt.*
+/repro.lua
+/.repro/

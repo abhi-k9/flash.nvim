@@ -97,7 +97,38 @@ function M.visible()
   return M.state and M.state.visible
 end
 
+-- Remember callback identity. A user may have replaced just one mode
+-- since setup, or installed a buffer-local map over our global mapping.
+local mappings
+local modes = { "n", "x", "o" }
+
+local function reset()
+  if M.state then
+    M.state:hide()
+  end
+  M.state, M.scroll_target, M.char = nil, nil, nil
+  M.jumping = false
+  vim.on_key(nil, vim.api.nvim_create_namespace("flash_char"))
+  for _, mode in ipairs(modes) do
+    for _, map in ipairs(vim.api.nvim_get_keymap(mode)) do
+      if map.callback and mappings[map.callback] then
+        vim.keymap.del(mode, map.lhs)
+      end
+    end
+  end
+  mappings = nil
+end
+
 function M.setup()
+  local group = vim.api.nvim_create_augroup("flash_char", { clear = true })
+  if mappings then
+    reset()
+  end
+  if not Config.modes.char.enabled then
+    vim.api.nvim_del_augroup_by_id(group)
+    return
+  end
+  mappings = {}
   Repeat.setup()
 
   local keys = {}
@@ -120,7 +151,7 @@ function M.setup()
   for _, key in ipairs({ "f", "F", "t", "T", ";", "," }) do
     if keys[key] then
       char_keys[vim.keycode(keys[key])] = true
-      vim.keymap.set({ "n", "x", "o" }, keys[key], function()
+      local function jump()
         M.jumping = true
         M.scroll_target = nil
         local autohide = Config.get("char").autohide or vim.fn.reg_executing() ~= ""
@@ -155,14 +186,14 @@ function M.setup()
             end
           end
         end)
-      end, {
-        silent = true,
-      })
+      end
+      mappings[jump] = true
+      vim.keymap.set(modes, keys[key], jump, { silent = true })
     end
   end
 
   vim.api.nvim_create_autocmd({ "BufLeave", "CursorMoved", "InsertEnter" }, {
-    group = vim.api.nvim_create_augroup("flash_char", { clear = true }),
+    group = group,
     callback = function(event)
       if event.event == "CursorMoved" and M.scroll_target then
         local target = M.scroll_target

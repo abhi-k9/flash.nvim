@@ -133,12 +133,12 @@ function M.new(opts)
   self.cache = Cache.new(self)
   self.labeler = self.opts.labeler or require("flash.labeler").new(self):labeler()
   self.ns = vim.api.nvim_create_namespace(self.opts.ns or "flash")
-  M._states[self] = true
   if self.opts.label.rainbow.enabled then
     self.rainbow = Rainbow.new(self)
   end
 
   self:update()
+  M._states[self] = true
   return self
 end
 
@@ -376,7 +376,7 @@ end
 function M:step(opts)
   opts = opts or {}
   if not M.is_search() then
-    Prompt.set(self.pattern(), self.opts.prompt.enabled)
+    Prompt.set(self.pattern(), self.opts.prompt)
   end
   local keys = vim.tbl_keys(opts.actions or {}) ---@type string[]
   vim.list_extend(keys, vim.tbl_keys(self.opts.actions or {}))
@@ -461,10 +461,17 @@ end
 ---@param opts? Flash.Step.Options
 function M:loop(opts)
   self.selected = nil
-  while self:step(opts) do
-  end
+  -- User actions and matchers can raise while the prompt is open. Always
+  -- unregister this session from redraws before propagating the failure.
+  local ok, err = xpcall(function()
+    while self:step(opts) do
+    end
+  end, debug.traceback)
   self:hide()
   Prompt.hide()
+  if not ok then
+    error(err, 0)
+  end
 end
 
 return M

@@ -84,6 +84,47 @@ describe("treesitter ranges", function()
     assert.same({ 5 }, declarations())
     state:hide()
   end)
+
+  it("keeps nested labels and depths when several hits share parents", function()
+    vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "local needle = needle(needle(needle))" })
+    local function ranges(filter)
+      vim.api.nvim_feedkeys(vim.keycode("<Esc>"), "n", false)
+      local state = require("flash").treesitter_search({ pattern = "nee", filter = filter })
+      local result = {}
+      for _, m in ipairs(state.results) do
+        result[#result + 1] = { m.pos, m.end_pos, m.depth, m.label }
+      end
+      return result
+    end
+    local parents = 0
+    local full = ranges(function(matches)
+      for _, m in ipairs(matches) do
+        if m.node and m.node:type() == "variable_declaration" then
+          parents = parents + 1
+        end
+      end
+    end)
+    assert.same(4, parents)
+    assert.same(full, ranges())
+  end)
+
+  it("uses the cursor of the requested split when no position is given", function()
+    vim.api.nvim_buf_set_lines(buf, 0, -1, false, { "local a = 1", "local b = 2" })
+    local win = vim.api.nvim_get_current_win()
+    vim.api.nvim_win_set_cursor(win, { 2, 6 })
+    vim.cmd("split")
+    vim.api.nvim_win_set_cursor(0, { 1, 6 })
+    local node = Treesitter.get_nodes(win)[1]
+    vim.cmd("close")
+    assert.same({ 2, 6 }, node.pos)
+  end)
+
+  it("anchors a node ending in UTF-8 at the character's first byte", function()
+    vim.api.nvim_buf_set_lines(buf, 0, -1, false, { 'return "猫"' })
+    local node = Treesitter.get_nodes(vim.api.nvim_get_current_win(), { 1, 8 })[1]
+    assert.same({ 1, 8 }, node.pos)
+    assert.same({ 1, 8 }, node.end_pos)
+  end)
 end)
 
 describe("Treesitter selection modes", function()

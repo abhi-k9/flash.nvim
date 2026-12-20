@@ -13,13 +13,15 @@ local M = {}
 ---@param line_count number
 ---@param nodes TSNode[]
 ---@param linewise? table<string, boolean>
+---@param parent_depth number Depth of the first already emitted ancestor, or -1 at the root.
 ---@return Flash.Match.TS[]
-local function node_matches(win, buf, line_count, nodes, linewise)
+local function node_matches(win, buf, line_count, nodes, linewise, parent_depth)
   -- Treesitter uses zero-based rows and an exclusive end. Flash uses cursor
   -- coordinates (one-based rows, zero-based byte columns) and an inclusive end.
   ---@type Flash.Match.TS[]
   local ret = {}
   local first = true
+  local last_row, last_line
   ---@type table<string, Flash.Match.TS>
   local done = {}
   for _, node in ipairs(nodes) do
@@ -51,6 +53,15 @@ local function node_matches(win, buf, line_count, nodes, linewise)
     elseif match.end_pos[2] == -1 then
       -- empty node at the start of the buffer (e.g. empty buffer with 'noeol')
       match.end_pos[2] = 0
+    elseif range[4] > 1 then
+      -- The parser reports an exclusive byte offset. A single byte back
+      -- can point into a UTF-8 sequence rather than to its first byte.
+      if last_row ~= range[3] then
+        last_row = range[3]
+        last_line = vim.api.nvim_buf_get_lines(buf, last_row, last_row + 1, false)[1]
+      end
+      local col = match.end_pos[2]
+      match.end_pos[2] = col < #last_line and col + vim.str_utf_start(last_line, col + 1) or #last_line
     end
     local id = table.concat({ match.pos[1], match.pos[2], match.end_pos[1], match.end_pos[2] }, ":")
     if not done[id] then
@@ -70,7 +81,7 @@ local function node_matches(win, buf, line_count, nodes, linewise)
     match.pos = Pos(match.pos)
     match.end_pos = Pos(match.end_pos)
     match.win = win
-    match.depth = #ret - m
+    match.depth = parent_depth + 1 + #ret - m
   end
   return ret
 end
@@ -79,16 +90,19 @@ end
 -- injection changes are picked up by the next update.
 ---@param win number
 ---@param linewise? table<string, boolean>
+---@param unique? boolean Omit parents already emitted for a previous search hit.
 ---@return fun(pos: Pos): Flash.Match.TS[]
-local function node_lookup(win, linewise)
+local function node_lookup(win, linewise, unique)
   local buf = vim.api.nvim_win_get_buf(win)
   local line_count = vim.api.nvim_buf_line_count(buf)
   local parser, err = vim.treesitter.get_parser(buf)
+  local tree_count = 0
   local trees = {} ---@type vim.treesitter.LanguageTree[]
   if parser then
     parser:parse(true)
     local seen = {}
     parser:for_each_tree(function(tstree, tree)
+      tree_count = tree_count + 1
       -- named_node_for_range searches all regions of a language tree.
       if tstree and not seen[tree] then
         seen[tree] = true
@@ -100,17 +114,32 @@ local function node_lookup(win, linewise)
     vim.api.nvim_input("<esc>")
   end
 
+  -- A node ID is unique only inside one syntax tree. Keep the original
+  -- traversal for injections and for filters that inspect every hit.
+  local depths = unique and tree_count == 1 and {} or nil
   return function(pos)
+    local parent_depth = -1
     local range = { pos[1] - 1, pos[2], pos[1] - 1, pos[2] }
     local nodes = {} ---@type TSNode[]
     for _, tree in ipairs(trees) do
       local node = tree:named_node_for_range(range)
       while node do
+        local depth = depths and depths[node:id()]
+        if depth then
+          parent_depth = depth
+          break
+        end
         nodes[#nodes + 1] = node
         node = node:parent()
       end
     end
-    return node_matches(win, buf, line_count, nodes, linewise)
+    local matches = node_matches(win, buf, line_count, nodes, linewise, parent_depth)
+    if depths then
+      for _, match in ipairs(matches) do
+        depths[match.node:id()] = match.depth
+      end
+    end
+    return matches
   end
 end
 
@@ -119,7 +148,7 @@ end
 ---@param linewise? table<string, boolean>
 ---@return Flash.Match.TS[] matches Inner nodes precede their parents within each tree.
 function M.get_nodes(win, pos, linewise)
-  pos = pos or Pos()
+  pos = pos or Pos(win)
   return node_lookup(win, linewise)(pos)
 end
 
@@ -185,14 +214,14 @@ end
 ---@param opts? Flash.Config
 function M.search(opts)
   opts = Config.get({ mode = "treesitter_search" }, opts, {
-    matcher = function(win, _state, _opts)
+    matcher = function(win, state, bounds)
       local Search = require("flash.search")
-      local search = Search.new(win, _state)
-      local hits = search:get(_opts)
+      local search = Search.new(win, state)
+      local hits = search:get(bounds)
       if #hits == 0 then
         return hits
       end
-      local nodes_at = node_lookup(win, _state.opts.treesitter.linewise)
+      local nodes_at = node_lookup(win, state.opts.treesitter.linewise, not state.opts.filter)
       local matches = {} ---@type Flash.Match[]
       for _, m in ipairs(hits) do
         -- don't add labels to the search results

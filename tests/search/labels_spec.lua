@@ -1,17 +1,9 @@
 local Labeler = require("flash.labeler")
 local State = require("flash.state")
 local assert = require("luassert")
+local set = dofile("tests/buffer.lua")
 
 describe("labeler", function()
-  local function set(text, pos)
-    local lines = vim.split(vim.trim(text), "\n")
-    lines = vim.tbl_map(function(line)
-      return vim.trim(line)
-    end, lines)
-    vim.api.nvim_buf_set_lines(1, 0, -1, false, lines)
-    vim.api.nvim_win_set_cursor(0, pos or { 1, 0 })
-  end
-
   local function search(pattern)
     local state = State.new({ pattern = pattern, search = {
       mode = "search",

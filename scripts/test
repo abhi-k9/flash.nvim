@@ -1,3 +1,11 @@
 #!/usr/bin/env bash
+source scripts/deps.sh
+if [[ ${1:-} == --offline ]]; then
+  LAZY_OFFLINE=1
+  shift
+fi
 
-nvim -l tests/minit.lua --minitest "$@"
+mini=$(install_lua nvim-mini/mini.test e0ef84ad615f8348f451ee29b1d220cb93f6946c lua .)
+luassert=$(install_lua lunarmodules/luassert a1c4902b0528d90f04214e2f334a01c2fb747bce src luassert)
+say=$(install_lua lunarmodules/say 06484f676e170e822a4b3ff936f8ab15b7541178 src .)
+exec nvim --clean -l tests/minit.lua "$mini" "$luassert" "$say" "$@"

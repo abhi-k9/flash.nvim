@@ -3,8 +3,6 @@ lua_versions:
   - luajit
 
 globals:
-  Snacks:
-    any: true
   vim:
     any: true
   jit:
@@ -16,4 +14,6 @@ globals:
   it:
     any: true
   before_each:
+    any: true
+  after_each:
     any: true

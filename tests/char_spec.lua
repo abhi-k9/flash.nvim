@@ -1,17 +1,9 @@
 local Char = require("flash.plugins.char")
 local assert = require("luassert")
 require("flash").setup()
+local set = dofile("tests/buffer.lua")
 
 describe("char", function()
-  local function set(text, pos)
-    local lines = vim.split(vim.trim(text), "\n")
-    lines = vim.tbl_map(function(line)
-      return vim.trim(line)
-    end, lines)
-    vim.api.nvim_buf_set_lines(1, 0, -1, false, lines)
-    vim.api.nvim_win_set_cursor(0, pos or { 1, 0 })
-  end
-
   before_each(function()
     set("abc_xyz", { 1, 3 })
     local state = require("flash.plugins.char").state

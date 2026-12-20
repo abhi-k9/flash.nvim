@@ -1,21 +1,20 @@
-local Config = require("flash.config")
-
 ---@class Flash.Prompt
----@field win number
----@field buf number
+---@field win? number
+---@field buf? number
 ---@field prompt string
 local M = {}
 
 local ns = vim.api.nvim_create_namespace("flash_prompt")
 
 function M.visible()
-  return M.win and vim.api.nvim_win_is_valid(M.win) and M.buf and vim.api.nvim_buf_is_valid(M.buf)
+  return M.win and vim.api.nvim_win_is_valid(M.win) and vim.api.nvim_win_get_buf(M.win) == M.buf
 end
 
-function M.show()
+function M.show(opts)
   if M.visible() then
     return
   end
+  M.hide()
   require("flash.highlight")
 
   M.buf = vim.api.nvim_create_buf(false, true)
@@ -24,10 +23,10 @@ function M.show()
   vim.bo[M.buf].filetype = "flash_prompt"
 
   -- Resolve relative sizes against the current screen each time the prompt opens.
-  local config = vim.deepcopy(Config.prompt.win_config)
+  local config = vim.deepcopy(opts.win_config)
 
   if config.width <= 1 then
-    config.width = config.width * vim.go.columns
+    config.width = math.max(1, math.floor(config.width * vim.go.columns))
   end
 
   if config.row < 0 then
@@ -51,41 +50,41 @@ end
 function M.hide()
   M.prompt = ""
 
-  if M.win and vim.api.nvim_win_is_valid(M.win) then
-    vim.api.nvim_win_close(M.win, true)
-    M.win = nil
+  local win, buf = M.win, M.buf
+  local visible = M.visible()
+  M.win, M.buf = nil, nil
+  if visible then
+    vim.api.nvim_win_close(win, true)
   end
-  if M.buf and vim.api.nvim_buf_is_valid(M.buf) then
-    vim.api.nvim_buf_delete(M.buf, { force = true })
-    M.buf = nil
+  if buf and vim.api.nvim_buf_is_valid(buf) then
+    vim.api.nvim_buf_delete(buf, { force = true })
   end
 end
 
 ---@param pattern string
----@param show boolean
-function M.set(pattern, show)
-  local text = vim.deepcopy(Config.prompt.prefix)
+---@param opts table
+function M.set(pattern, opts)
+  if opts.enabled then
+    M.show(opts)
+  end
+  local text = vim.list_extend({}, opts.prefix)
   text[#text + 1] = { pattern }
 
-  local str = ""
-  for _, item in ipairs(text) do
-    str = str .. item[1]
-  end
-
   -- Statuslines can read flash.prompt() even when the float is disabled.
-  M.prompt = str
-
-  if not show then
+  local chunks = {}
+  for i, item in ipairs(text) do
+    chunks[i] = item[1]
+  end
+  M.prompt = table.concat(chunks)
+  if not opts.enabled then
     return
   end
 
-  M.show()
-
-  vim.api.nvim_buf_set_lines(M.buf, 0, -1, false, { str })
+  vim.api.nvim_buf_set_lines(M.buf, 0, -1, false, { M.prompt })
   vim.api.nvim_buf_clear_namespace(M.buf, ns, 0, -1)
   local col = 0
   for _, item in ipairs(text) do
-    local width = vim.fn.strlen(item[1])
+    local width = #item[1]
     if item[2] then
       vim.api.nvim_buf_set_extmark(M.buf, ns, 0, col, {
         hl_group = item[2],

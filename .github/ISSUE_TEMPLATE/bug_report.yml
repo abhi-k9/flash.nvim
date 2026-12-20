@@ -32,7 +32,7 @@ body:
   - type: input
     attributes:
       label: "Operating system/version"
-      placeholder: "MacOS 11.5"
+      placeholder: "macOS 15"
     validations:
       required: true
   - type: textarea
@@ -47,7 +47,7 @@ body:
       description: Steps to reproduce the behavior.
       placeholder: |
         1.
-        2. 
+        2.
         3.
     validations:
       required: true
@@ -59,18 +59,17 @@ body:
       required: true
   - type: textarea
     attributes:
-      label: Repro
-      description: Minimal `init.lua` to reproduce this issue. Save as `repro.lua` and run with `nvim -u repro.lua`
+      label: Minimal configuration
+      description: |
+        From the root of a clean fork checkout, save this as repro.lua and run
+        `nvim --clean -u repro.lua`. Include only the options and mappings needed
+        to reproduce the problem. Use example text and remove private paths.
       value: |
-        vim.env.LAZY_STDPATH = ".repro"
-        load(vim.fn.system("curl -s https://raw.githubusercontent.com/folke/lazy.nvim/main/bootstrap.lua"))()
-
-        require("lazy.minit").repro({
-          spec = {
-            { "abhi-k9/flash.nvim", opts = {} },
-            -- add any other plugins here
-          },
-        })
+        vim.opt.runtimepath:prepend(vim.fn.getcwd())
+        require("flash").setup({})
+        vim.keymap.set({ "n", "x", "o" }, "s", function()
+          require("flash").jump()
+        end)
       render: lua
     validations:
       required: false

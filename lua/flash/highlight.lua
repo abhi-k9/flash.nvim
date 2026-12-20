@@ -1,3 +1,5 @@
+local Util = require("flash.util")
+
 local M = {}
 
 -- Sessions can share a namespace. Keep track of the buffers we drew in
@@ -106,6 +108,23 @@ function M.update(state)
     before = { before[1], before[2] + 1 }
   end
 
+  -- Flash positions are inclusive. Extmarks end just after the character,
+  -- including any combining marks. Matches usually arrive in row order.
+  local last_buf, last_row, line
+  local function end_col(buf, row, col)
+    if buf ~= last_buf or row ~= last_row then
+      last_buf, last_row = buf, row
+      line = vim.api.nvim_buf_get_lines(buf, row, row + 1, false)[1] or ""
+    end
+    if col >= #line then
+      return #line
+    end
+    if line:byte(col + 1) < 128 and (line:byte(col + 2) or 0) < 128 then
+      return col + 1
+    end
+    return vim.fn.byteidx(line, vim.fn.charidx(line, col) + 1)
+  end
+
   local target = state.target
 
   ---@type table<string, {buf: number, row: number, col: number, text:string[][]}>
@@ -118,7 +137,7 @@ function M.update(state)
   local function label(match, pos, offset, is_after)
     local buf = vim.api.nvim_win_get_buf(match.win)
     local cursor = vim.api.nvim_win_get_cursor(match.win)
-    local pos2 = require("flash.util").offset_pos(buf, pos, offset)
+    local pos2 = Util.offset_pos(buf, pos, offset)
     local row, col = pos2[1] - 1, pos2[2]
     -- Keep the cursor visible on point jumps. A range can still need a label
     -- here to distinguish nested selections with the same boundary.
@@ -150,7 +169,7 @@ function M.update(state)
       set_extmark(buf, state.ns, row, col, {
         hl_group = hl_group,
         end_row = row,
-        end_col = col + 1,
+        end_col = end_col(buf, row, col),
         strict = false,
         priority = state.opts.highlight.priority + 2,
       })
@@ -183,7 +202,7 @@ function M.update(state)
     if highlight then
       set_extmark(buf, state.ns, match.pos[1] - 1, match.pos[2], {
         end_row = match.end_pos[1] - 1,
-        end_col = match.end_pos[2] + 1,
+        end_col = end_col(buf, match.end_pos[1] - 1, match.end_pos[2]),
         hl_group = target
             and match.win == target.win
             and match.pos == target.pos

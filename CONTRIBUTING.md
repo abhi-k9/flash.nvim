@@ -91,19 +91,29 @@ too. An obsolete key listener can interfere with an unrelated operation.
 
 ## Run the tests
 
-Run these commands from the repository root. The test bootstrap uses Neovim,
-Git and curl to install lazy.nvim and its test dependencies under `.tests/`.
-CI runs the suite on Neovim 0.12.0, 0.12.7, and 0.13.0. On Linux the
-Lua test dependency build uses Python, Make, a C compiler, and the readline
-development headers. If the build reports a missing `readline/readline.h`,
-install the development package (`libreadline-dev` on Debian or Ubuntu) and
-rerun the test command.
+From the repository root, use Bash, Git, tar and a supported Neovim build
+with LuaJIT. CI tests 0.12.0, 0.12.7 and 0.13.0. It checks formatting with
+StyLua 2.7.0.
 
 ```sh
 ./scripts/test tests/treesitter_spec.lua
 ./scripts/test
-stylua --check lua
+stylua --check lua scripts tests
 ```
+
+The first run fetches pinned Lua sources for mini.test, luassert and say.
+The docs command fetches lazy.nvim separately. Both commands use a clean
+Neovim session and keep dependencies under `.tests/`. Delete that directory
+to rebuild the cache. After the first run, use `LAZY_OFFLINE=1 ./scripts/test`
+to verify that the cache is complete.
+
+To update a dependency, review the upstream changes and replace its commit
+in `scripts/test` or `scripts/docs`. Run the command again to populate a
+fresh directory for that commit. The runner loads only the Lua sources.
+
+Use [the buffer fixture](tests/buffer.lua) for short text examples. It trims
+the indentation of each line. Set the buffer lines directly when whitespace
+is part of the expected result.
 
 For a matcher change, add a small buffer fixture and assert the returned
 ranges. For behavior that depends on mappings, redraws, or operator-pending
@@ -139,13 +149,13 @@ after the title check and preserves other labels.
 ## Update the README and Vim help
 
 Edit usage prose and examples in `README.md`. The marked `setup` and `config`
-blocks are generated from `M.suggested()` in `lua/flash/docs.lua` and
+blocks are generated from `M.suggested()` in `scripts/docs.lua` and
 `defaults` in `lua/flash/config.lua`. After editing either source, run
 `./scripts/docs` to refresh the README.
 
 Generate `doc/flash.nvim.txt` from the finished README with Pandoc and a
-checkout of panvimdoc. The commands below assume the two repositories are
-side by side. [panvimdoc](https://github.com/kdheepak/panvimdoc)
+checkout of [panvimdoc](https://github.com/kdheepak/panvimdoc). The commands
+below assume the two repositories are side by side.
 
 ```sh
 ../panvimdoc/panvimdoc.sh --project-name flash.nvim --input-file README.md \

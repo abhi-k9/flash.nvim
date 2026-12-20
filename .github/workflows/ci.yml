@@ -25,9 +25,11 @@ jobs:
           - neovim: v0.13.0
             sha256: c5729f72f4e1928b5a986237f6b9e0751471724734389c3d6110dab857a805a0
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - name: Cache Neovim archive
-        uses: actions/cache@v5
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6
         with:
           path: ${{ runner.temp }}/nvim.tar.gz
           key: neovim-${{ matrix.sha256 }}
@@ -45,23 +47,24 @@ jobs:
           tar -xzf nvim.tar.gz
           echo "$RUNNER_TEMP/nvim-linux-x86_64/bin" >> "$GITHUB_PATH"
           ./nvim-linux-x86_64/bin/nvim --version
-      - name: Install test dependencies
-        run: sudo apt-get update && sudo apt-get install -y libreadline-dev
-      - uses: actions/cache@v5
-        with:
-          path: .tests
-          key: ${{ runner.os }}-tests-${{ matrix.neovim }}-${{ hashFiles('tests/minit.lua', 'scripts/test') }}
       - run: ./scripts/test
+      - name: Check generated README sections
+        if: matrix.neovim == 'v0.13.0'
+        run: |
+          ./scripts/docs
+          git diff --exit-code -- README.md
 
   lint:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
       - uses: JohnnyMorganz/stylua-action@76fd70c03e6340ceaf673366712db9b20560b402 # v5.0.0
         with:
           token: ${{ github.token }}
-          version: latest
-          args: --check lua
+          version: v2.7.0
+          args: --check lua scripts tests
       - name: Check for debug calls
         run: |
           if grep -rnP '^(?!\s*--).*\bdd\(' lua; then

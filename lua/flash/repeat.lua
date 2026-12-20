@@ -4,8 +4,6 @@ local State = require("flash.state")
 
 local M = {}
 
----@type {is_repeat:boolean, fn:fun()}[]
-M._funcs = {}
 M._repeat = nil
 
 -- Record a harmless g@ motion as the last change, then install the callback

@@ -8,50 +8,19 @@ This is the maintained `abhi-k9/flash.nvim` fork of [folke/flash.nvim](https://g
 To work on the plugin, run a jump from a clean checkout and follow it through
 the source in the [contributor guide](https://github.com/abhi-k9/flash.nvim/blob/main/CONTRIBUTING.md).
 
-<table>
-  <tr>
-    <th>Search Integration</th>
-    <th>Standalone Jump</th>
-  </tr>
-  <tr>
-    <td>
-      <img src="https://github.com/folke/flash.nvim/assets/292349/e0ac4cbc-fa54-4505-8261-43ec0505518d" />
-    </td>
-    <td>
-      <img src="https://github.com/folke/flash.nvim/assets/292349/90af85e3-3f22-4c51-af4b-2a2488c9560b" />
-    </td>
-  </tr>
-  <tr>
-    <th><code>f</code>, <code>t</code>, <code>F</code>, <code>T</code></th>
-    <th>Treesitter</th>
-  </tr>
-  <tr>
-    <td>
-      <img src="https://github.com/folke/flash.nvim/assets/292349/379cb2de-8ec3-4acf-8811-d3590a5854b6" />
-    </td>
-    <td>
-      <img src="https://github.com/folke/flash.nvim/assets/292349/b963b05e-3d28-45ff-b43a-928a06e5f92a" />
-    </td>
-  </tr>
-</table>
+## Quick reference
 
-## ✨ Features
+The installation example maps the following keys. You can change them in
+the plugin spec.
 
-- 🔍 **Search Integration**: integrate **flash.nvim** with your regular
-  search using `/` or `?`. Labels appear next to the matches,
-  allowing you to quickly jump to any location. Labels are
-  guaranteed not to exist as a continuation of the search pattern.
-- ⌨️ **type as many characters as you want** before using a jump label.
-- ⚡ **Enhanced `f`, `t`, `F`, `T` motions**
-- 🌳 **Treesitter Integration**: all parents of the Treesitter node
-  under your cursor are highlighted with a label for quick selection
-  of a specific Treesitter node.
-- 🎯 **Jump Mode**: a standalone jumping mode similar to search
-- 🔎 **Search Modes**: `exact`, `search` (regex), and `fuzzy` search modes
-- 🪟 **Multi Window** jumping
-- 🌐 **Remote Actions**: perform motions in remote locations
-- ⚫ **dot-repeatable** jumps
-- 📡 **highly extensible**: check the [examples](https://github.com/abhi-k9/flash.nvim#-examples)
+| Keys | What to do |
+| --- | --- |
+| `s` | Type part of the target, then a label. Press `Enter` for the current match. |
+| `S` | Select a syntax node. Press `;` to expand, `,` to shrink and `Enter` to accept. |
+| `yr` | Search another split, choose a label and type a motion such as `iw` to yank a word. |
+| `yR` | Search and pick a labeled syntax node. The node supplies the range. |
+| `Ctrl-s` | Toggle Flash labels while typing a `/` or `?` search. |
+| `Esc` | Cancel a jump. |
 
 ## 📋 Requirements
 
@@ -60,8 +29,7 @@ the source in the [contributor guide](https://github.com/abhi-k9/flash.nvim/blob
 
 ## 📦 Installation
 
-For lazy.nvim, add the following plugin spec. Its `keys` table installs the
-suggested mappings used in the examples below. [lazy.nvim](https://github.com/folke/lazy.nvim)
+Add this spec to [lazy.nvim](https://github.com/folke/lazy.nvim).
 
 <!-- setup:start -->
 
@@ -111,7 +79,6 @@ mapping, pass overrides directly to the command, for example
 
 ```lua
 {
-  -- labels = "abcdefghijklmnopqrstuvwxyz",
   labels = "asdfghjklqwertyuiopzxcvbnm",
   treesitter = {
     -- Select whole lines for these parser node types in Treesitter range jumps.
@@ -149,9 +116,7 @@ mapping, pass overrides directly to the command, for example
         return not vim.api.nvim_win_get_config(win).focusable
       end,
     },
-    -- Optional trigger character that needs to be typed before
-    -- a jump label can be used. It's NOT recommended to set this,
-    -- unless you know what you're doing
+    -- Optional character to type between the search pattern and a label.
     trigger = "",
     -- Maximum number of characters in the pattern. At this length, all
     -- labels become available. Typing another character ends the search.
@@ -277,9 +242,6 @@ mapping, pass overrides directly to the command, for example
           and vim.v.count == 0
           and vim.fn.reg_executing() == ""
           and vim.fn.reg_recording() == ""
-
-        -- Show jump labels only in operator-pending mode
-        -- opts.jump_labels = vim.v.count == 0 and vim.fn.mode(true):find("o")
       end,
       -- hide after jump when not using jump labels
       autohide = false,
@@ -305,9 +267,6 @@ mapping, pass overrides directly to the command, for example
           -- clever-f style
           [motion:lower()] = "next",
           [motion:upper()] = "prev",
-          -- jump2d style: same case goes next, opposite case goes prev
-          -- [motion] = "next",
-          -- [motion:match("%l") and motion:upper() or motion:lower()] = "prev",
         }
       end,
       search = { wrap = false },
@@ -415,7 +374,8 @@ once you have typed two characters.
 - **Find a character.** Type `fx` to land on the next `x`, or `tx` to stop
   just before it. `Fx` and `Tx` search backwards. Flash's default character
   motions can cross lines. Set `modes.char.multi_line = false` to keep them
-  on the current line.
+  on the current line. Set `modes.char.enabled = false` to keep the native
+  character motions and repeat keys, including during macro playback.
 - **Repeat a character motion.** After `fx`, press `f` or `;` to continue in
   that direction, or `F` or `,` to go back. After `Fx`, `f` repeats the
   backward search. The same lowercase/uppercase rule applies to `t` and `T`
@@ -425,7 +385,8 @@ once you have typed two characters.
   the repeated edit stays on that line.
 - **Use the VS Code status line.** Flash supplies highlight colors for VS Code
   and disables the floating prompt. Read `require("flash").prompt()` to
-  display the current prompt in a status line.
+  display the current prompt in a status line. To change the prefix for
+  one command, pass `prompt = { prefix = { { "Find " } } }` to `jump()`.
 
 ### Select a Treesitter node
 
@@ -558,24 +519,12 @@ require("flash").jump({
 
 ```lua
 require("flash").jump({
-  action = function(match, state)
-    vim.api.nvim_win_call(match.win, function()
-      vim.api.nvim_win_set_cursor(match.win, match.pos)
-      vim.diagnostic.open_float()
-    end)
-    state:restore()
-  end,
-})
-
--- More advanced example that also highlights diagnostics:
-require("flash").jump({
+  search = { max_length = 0 },
   matcher = function(win)
-    ---@param diag Diagnostic
     return vim.tbl_map(function(diag)
-      return {
-        pos = { diag.lnum + 1, diag.col },
-        end_pos = { diag.end_lnum + 1, diag.end_col - 1 },
-      }
+      -- A point also works for diagnostics with no range or an empty range.
+      local pos = { diag.lnum + 1, diag.col }
+      return { pos = pos, end_pos = pos }
     end, vim.diagnostic.get(vim.api.nvim_win_get_buf(win)))
   end,
   action = function(match, state)
@@ -666,8 +615,7 @@ Use the options below:
 
 <details><summary>Treesitter incremental selection</summary>
 
-The [nvim-treesitter](https://github.com/nvim-treesitter/nvim-treesitter/tree/main) **main** rewrite no
-longer includes incremental selection. You can use **flash.nvim** instead.
+Map Ctrl-Space to expand a syntax selection and Backspace to shrink it.
 
 ```lua
 vim.keymap.set({"n", "x", "o"}, "<c-space>", function()
@@ -776,15 +724,7 @@ require("flash").jump({continue = true})
 </details>
 
 <details>
-  <summary>2-char jump, similar to
-    <a href="https://github.com/echasnovski/mini.nvim/blob/main/readmes/mini-jump2d.md">
-      mini.jump2d
-    </a>
-    or
-    <a href="https://github.com/phaazon/hop.nvim">
-      HopWord (hop.nvim)
-    </a>
-  </summary>
+  <summary>Use two label keys for a dense set of word starts</summary>
 
 ```lua
 local Flash = require("flash")
@@ -844,16 +784,3 @@ Flash.jump({
 | `FlashLabel`      | `Substitute` | jump label     |
 | `FlashPrompt`     | `MsgArea`    | prompt         |
 | `FlashPromptIcon` | `Special`    | prompt icon    |
-
-## 📦 Alternatives
-
-- [leap.nvim](https://github.com/ggandor/leap.nvim)
-- [lightspeed.nvim](https://github.com/ggandor/lightspeed.nvim)
-- [vim-sneak](https://github.com/justinmk/vim-sneak)
-- [mini.jump](https://github.com/echasnovski/mini.nvim/blob/main/readmes/mini-jump.md)
-- [mini.jump2d](https://github.com/echasnovski/mini.nvim/blob/main/readmes/mini-jump2d.md)
-- [hop.nvim](https://github.com/phaazon/hop.nvim)
-- [pounce.nvim](https://github.com/rlane/pounce.nvim)
-- [sj.nvim](https://github.com/woosaaahh/sj.nvim)
-- [nvim-treehopper](https://github.com/mfussenegger/nvim-treehopper)
-- [flit.nvim](https://github.com/ggandor/flit.nvim)
