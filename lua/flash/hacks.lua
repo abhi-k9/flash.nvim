@@ -58,16 +58,26 @@ end
 ---@param from Pos
 function M.get_end_pos(from)
   local match_lines, match_endcol = _get_search_state()
-  local ret = Pos({
-    from[1] + match_lines,
-    math.max(0, match_endcol - 1),
-  })
-  local line = vim.api.nvim_buf_get_lines(0, ret[1] - 1, ret[1], false)[1]
-  -- Subtracting one from an exclusive byte offset can land inside a UTF-8
-  -- character. Anchor the inclusive end at that character's first byte.
-  local char_idx = vim.fn.charidx(line, ret[2])
-  ret[2] = vim.fn.byteidx(line, char_idx)
-  return ret
+  local row = from[1] + match_lines
+  if match_lines > 0 and match_endcol == 0 then
+    -- A trailing newline belongs to the preceding line. At EOF the next
+    -- row is virtual and has no line text to index.
+    local previous = vim.api.nvim_buf_get_lines(0, row - 2, row - 1, false)[1]
+    return Pos({ row - 1, #previous })
+  end
+  if match_lines == 0 and match_endcol <= from[2] then
+    -- A zero-width match has no last byte before its exclusive end.
+    return Pos({ row, from[2] })
+  end
+  local line = vim.api.nvim_buf_get_lines(0, row - 1, row, false)[1]
+  local col = match_endcol - 1
+  -- Avoid two scans from the start of the line for single-byte endings.
+  -- For UTF-8, anchor the endpoint at the base character, including when
+  -- the last bytes belong to a combining mark.
+  if (line:byte(match_endcol) or 0) >= 128 then
+    col = vim.fn.byteidx(line, vim.fn.charidx(line, col))
+  end
+  return Pos({ row, col })
 end
 
 function M.save_incsearch_state()

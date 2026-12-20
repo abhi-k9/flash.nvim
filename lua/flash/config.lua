@@ -318,13 +318,9 @@ function M.get(...)
     end
   end
 
-  -- Deep merges retain references to lists. A callback can edit them, so
-  -- give it a private result and keep motion functions for the next call.
+  -- Resolve dynamic fields on the merged result so callbacks survive the next motion.
   local ret = vim.tbl_deep_extend("force", unpack(all))
   ---@cast ret Flash.State.Config
-  if type(ret.config) == "function" then
-    ret = vim.deepcopy(ret)
-  end
   for _, field in ipairs({ "autohide", "jump_labels" }) do
     if type(ret[field]) == "function" then
       ret[field] = ret[field](require("flash.plugins.char").motion)
@@ -334,6 +330,11 @@ function M.get(...)
   -- Dynamic settings (for example, char labels during macro playback) see
   -- the final options and the editor mode at the time the command runs.
   if type(ret.config) == "function" then
+    -- Deep merges share list values. Isolate user callbacks, but avoid a
+    -- full copy on each f/t lookup: the built-in only sets scalar fields.
+    if ret.config ~= defaults.modes.char.config then
+      ret = vim.deepcopy(ret)
+    end
     ret.config(ret)
   end
 

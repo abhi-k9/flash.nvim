@@ -16,8 +16,28 @@ describe("search.view", function()
     } })
     local win = vim.api.nvim_get_current_win()
     local search = Search.new(win, state)
-    return search:get()
+    local matches = search:get()
+    state:hide()
+    return matches
   end
+
+  it("anchors a newline at the end of its own line, including EOF", function()
+    vim.api.nvim_buf_set_lines(0, 0, -1, false, { "foo", "猫", "", "end" })
+    local matches = get_matches([[\n]])
+    assert.same(4, #matches)
+    for row, col in ipairs({ 3, 3, 0, 3 }) do
+      assert.same({ row, col }, matches[row].end_pos)
+    end
+    assert.same({ 2, 0 }, get_matches([[o\n猫]])[1].end_pos)
+  end)
+
+  it("keeps zero-width hits at their start and their labels at EOL", function()
+    set("猫x")
+    local match = get_matches("$")[1]
+    assert.same({ 1, 4 }, match.pos)
+    assert.same(match.pos, match.end_pos)
+    assert.same({ 1, 4 }, require("flash.util").offset_pos(0, match.end_pos, { 0, 1 }))
+  end)
 
   it("drops matches and clears marks when a floating window closes", function()
     set("one")

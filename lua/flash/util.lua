@@ -17,16 +17,16 @@ end
 function M.offset_pos(buf, pos, offset)
   local row = pos[1] + offset[1]
   local ok, lines = pcall(vim.api.nvim_buf_get_lines, buf, row - 1, row, true)
-  if not ok or lines == nil then
-    -- fallback to old behavior if anything wrong happens
+  if not ok or not lines[1] then
+    -- A custom label offset can point outside the buffer.
     return { row, math.max(pos[2] + offset[2], 0) }
   end
 
   local line = lines[1]
-  local charidx = vim.fn.charidx(line, pos[2])
-  local col = vim.fn.byteidx(line, charidx + offset[2])
-
-  return { row, math.max(col, 0) }
+  local charidx = vim.fn.charidx(line, math.min(pos[2], #line))
+  local col = vim.fn.byteidx(line, math.max(charidx + offset[2], 0))
+  -- byteidx() returns -1 beyond the end. Keep the label at this edge.
+  return { row, col < 0 and #line or col }
 end
 
 function M.get_char()
