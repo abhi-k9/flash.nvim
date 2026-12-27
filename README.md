@@ -83,9 +83,15 @@ require("flash").setup({ search = { window_labels = true } })
 
 Type `s`, part of the target, then the label in the split you want. Splits
 share the available keys, so type more text if a target has no label.
-This works with overlay, end-of-line and right-aligned labels. Inline text
-affects window layout and keeps shared labels, including the default
-Treesitter range labels.
+For Treesitter search, type `yR`, part of an identifier and the inline
+label in the desired split. Flash yanks the selected node and returns to
+the original split. `S` labels the nodes around the cursor in the active
+window only. Both commands keep the labels before and after each range.
+
+Inline labels use Neovim's experimental window-scoped namespaces. If Flash
+cannot verify the scope of every participating window, that search uses
+shared inline labels. Overlay, end-of-line and right-aligned labels use
+the decoration provider independently of this API.
 
 <details><summary>Default Settings</summary>
 

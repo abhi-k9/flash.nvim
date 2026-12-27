@@ -14,7 +14,11 @@ local marked = {}
 -- Ephemeral marks live for one redraw. Invalidate the previous views as well
 -- as the new ones, including windows that just became excluded.
 ---@param state Flash.State
-function M.clear(state)
+---@param reuse? boolean Keep verified inline scopes for the next update.
+function M.clear(state, reuse)
+  if state.inline then
+    require("flash.inline").clear(state, reuse)
+  end
   if state.window_labels then
     for win in pairs(state.decorations or {}) do
       if (not state.visible or not state.cache:get(win)) and vim.api.nvim_win_is_valid(win) then
@@ -46,6 +50,13 @@ function M.draw(state, win, buf)
 end
 
 local function set_extmark(state, win, buf, row, col, opts)
+  if state.inline and opts.virt_text_pos == "inline" then
+    local view = state.inline[win]
+    if view and view.buf == buf then
+      vim.api.nvim_buf_set_extmark(buf, view.ns, row, col, opts)
+    end
+    return
+  end
   if state.decorations then
     local view = state.decorations[win]
     if not view then
@@ -133,7 +144,9 @@ end
 
 ---@param state Flash.State
 function M.update(state)
-  M.clear(state)
+  if not state.inline then
+    M.clear(state)
+  end
   if state.window_labels then
     state.decorations = {}
   end

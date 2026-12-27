@@ -69,11 +69,23 @@ after redraw. Hiding a session drops its lists and requests fresh screen
 lines. The default renderer clears the persistent marks it wrote to buffers.
 
 [Upstream #444](https://github.com/folke/flash.nvim/pull/444) proposed
-scoping namespaces to windows. The provider needs no namespace per window.
-On Neovim 0.12 and 0.13, ephemeral inline text is absent from the screen,
-so inline styles retain buffer ownership. Run
-`./scripts/test tests/search/windows_spec.lua` to check both paths with an
-attached UI, including the actual labels typed during operators.
+scoping namespaces to windows. Only inline virtual text needs this. On
+Neovim 0.12 and 0.13, ephemeral marks alone produce no inline text. An
+unrelated persistent inline mark can make the text appear, but the cursor
+and wrapping calculations still miss its width.
+
+[inline.lua](lua/flash/inline.lua) uses the experimental `:help nvim__ns_set()`
+and reads back `nvim__ns_get()` before assigning keys. A failed or ambiguous
+scope releases all reservations and selects the shared renderer for the
+session. Each view keeps its verified namespace while the window and buffer
+stay the same. Clear its marks in the original buffer before removing the
+scope and returning the anonymous namespace to the pool. Neovim cannot
+delete namespaces, so never allocate one per successive window ID.
+
+`S` matches only around the active cursor. `R` searches eligible windows.
+Run `./scripts/test tests/search/windows_spec.lua` with an attached child UI
+to check both paths, including a remote yank, wrapped text, fallback and
+cleanup when a buffer changes or a split closes.
 
 ## Find the right module and test
 

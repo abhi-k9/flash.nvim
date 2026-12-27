@@ -4,6 +4,7 @@ local Cache = require("flash.cache")
 local Config = require("flash.config")
 local Hacks = require("flash.hacks")
 local Highlight = require("flash.highlight")
+local Inline = require("flash.inline")
 local Jump = require("flash.jump")
 local Matcher = require("flash.search.matcher")
 local Pattern = require("flash.search.pattern")
@@ -38,6 +39,7 @@ local Util = require("flash.util")
 ---@field rainbow? Flash.Rainbow
 ---@field ns number
 ---@field window_labels boolean
+---@field inline? table<window, Flash.InlineView>
 ---@field decorations? table<window, Flash.WindowDecorations>
 ---@field langmap table<string, string>
 local M = {}
@@ -123,9 +125,7 @@ function M.new(opts)
   M.setup()
   local self = setmetatable({}, M)
   self.opts = Config.get(opts)
-  -- Neovim computes inline text during layout, before ephemeral marks
-  -- are available. Keep the shared buffer renderer for that style.
-  self.window_labels = self.opts.search.window_labels and self.opts.label.style ~= "inline"
+  self.window_labels = self.opts.search.window_labels
   self.langmap = {}
   if vim.bo.iminsert == 1 then
     local lmap = vim.api.nvim_buf_get_keymap(0, "l")
@@ -261,7 +261,19 @@ function M:update(opts)
   end
 
   if self.cache:update() or opts.force then
-    self:_update()
+    if self.window_labels and self.opts.label.style == "inline" then
+      -- Decide ownership before deduplicating ranges and assigning keys.
+      -- Fall back to shared ranges for this session if any scope fails.
+      Highlight.clear(self, true)
+      self.window_labels = Inline.prepare(self)
+      local ok, err = xpcall(self._update, debug.traceback, self)
+      if not ok then
+        Highlight.clear(self)
+        error(err, 0)
+      end
+    else
+      self:_update()
+    end
   end
 end
 
