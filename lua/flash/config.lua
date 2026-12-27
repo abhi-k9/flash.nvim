@@ -15,6 +15,8 @@ local defaults = {
   search = {
     -- search/jump in all windows
     multi_window = true,
+    -- Give each window its own labels when several splits show the same buffer.
+    window_labels = false,
     -- search direction
     forward = true,
     -- when `false`, find only matches in the given direction

@@ -26,6 +26,16 @@ local function register_prefix()
   return reg == '"' and "" or prefix
 end
 
+-- The match belongs to the exact text seen by the matcher. Keep its cache
+-- snapshot across callbacks, rather than looking up a fresh buffer by window.
+---@param snapshot Flash.State.Window?
+local function fresh(snapshot)
+  return snapshot
+    and api.nvim_win_is_valid(snapshot.win)
+    and api.nvim_win_get_buf(snapshot.win) == snapshot.buf
+    and api.nvim_buf_get_changedtick(snapshot.buf) == snapshot.changedtick
+end
+
 ---@param match Flash.Match
 ---@param state Flash.State
 ---@return Flash.Match?
@@ -33,6 +43,7 @@ function M.jump(match, state)
   -- The jump-list mark clears the pending command display and count.
   local mode = vim.fn.mode(true)
   local is_op = mode:sub(1, 2) == "no"
+  local snapshot = state.window_labels and state.cache:get(match.win)
   local replay
   if is_op and (state.opts.remote_op.motion or match.win ~= vim.api.nvim_get_current_win()) then
     replay = { register = register_prefix(), operator = vim.v.operator }
@@ -40,7 +51,7 @@ function M.jump(match, state)
     if state.opts.jump.pos ~= "range" and state.opts.remote_op.motion ~= false and vim.v.count > 0 then
       replay.count = vim.v.count
     end
-  elseif not api.nvim_win_is_valid(match.win) then
+  elseif not api.nvim_win_is_valid(match.win) or (snapshot and not fresh(snapshot)) then
     -- Remote operators must still unwind the original pending command.
     return
   end
@@ -63,6 +74,10 @@ function M.jump(match, state)
     end
 
     vim.api.nvim_set_current_win(match.win)
+    -- WinEnter can close the split or replace its buffer synchronously.
+    if snapshot and (api.nvim_get_current_win() ~= match.win or not fresh(snapshot)) then
+      return
+    end
 
     if is_visual then
       -- enable visual mode in the remote window,
@@ -86,16 +101,6 @@ function M.fix_selection()
   vim.schedule(function()
     vim.go.selection = selection
   end)
-end
-
--- The match belongs to the exact text seen by the matcher. Keep its cache
--- snapshot across callbacks, rather than looking up a fresh buffer by window.
----@param snapshot Flash.State.Window?
-local function fresh(snapshot)
-  return snapshot
-    and api.nvim_win_is_valid(snapshot.win)
-    and api.nvim_win_get_buf(snapshot.win) == snapshot.buf
-    and api.nvim_buf_get_changedtick(snapshot.buf) == snapshot.changedtick
 end
 
 ---@param match Flash.Match
