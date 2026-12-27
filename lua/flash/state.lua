@@ -37,6 +37,8 @@ local Util = require("flash.util")
 ---@field restore_windows? fun()
 ---@field rainbow? Flash.Rainbow
 ---@field ns number
+---@field window_labels boolean
+---@field decorations? table<window, Flash.WindowDecorations>
 ---@field langmap table<string, string>
 local M = {}
 M.__index = M
@@ -54,6 +56,7 @@ function M.setup()
   local ns = vim.api.nvim_create_namespace("flash")
   vim.api.nvim_set_decoration_provider(ns, {
     on_start = function()
+      local draw = false
       for state in pairs(M._states) do
         -- Incsearch can scroll and redraw before CmdlineChanged gets the new
         -- key. Keep the displayed labels available until it checks for a jump.
@@ -65,7 +68,17 @@ function M.setup()
             end)
           end
         end
+        draw = draw or state.decorations ~= nil
       end
+      return draw
+    end,
+    on_win = function(_, win, buf)
+      for state in pairs(M._states) do
+        if state.decorations then
+          Highlight.draw(state, win, buf)
+        end
+      end
+      return false
     end,
   })
 end
@@ -110,6 +123,9 @@ function M.new(opts)
   M.setup()
   local self = setmetatable({}, M)
   self.opts = Config.get(opts)
+  -- Neovim computes inline text during layout, before ephemeral marks
+  -- are available. Keep the shared buffer renderer for that style.
+  self.window_labels = self.opts.search.window_labels and self.opts.label.style ~= "inline"
   self.langmap = {}
   if vim.bo.iminsert == 1 then
     local lmap = vim.api.nvim_buf_get_keymap(0, "l")
@@ -252,7 +268,7 @@ end
 function M:hide()
   if self.visible then
     self.visible = false
-    Highlight.clear(self.ns)
+    Highlight.clear(self)
   end
 end
 
@@ -281,9 +297,9 @@ function M:_update()
     matchers[win] = self:get_matcher(win)
     local state = self.cache:get_state(win)
     for _, m in ipairs(state and state.matches or {}) do
-      -- Extmarks belong to buffers. If two splits show the same range,
-      -- keep the first window's match (the origin is visited first when eligible).
-      local id = m.pos:id(buf, m.end_pos)
+      -- Keep identical ranges only once within the rendering scope.
+      -- Buffer marks are shared, so the first eligible window wins by default.
+      local id = m.pos:id(self.window_labels and win or buf, m.end_pos)
       if not done[id] then
         done[id] = true
         table.insert(self.results, m)

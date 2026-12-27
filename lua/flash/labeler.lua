@@ -55,8 +55,19 @@ function M:reset()
     end
   end
   if not self.state.opts.search.max_length or self.state.pattern.length < self.state.opts.search.max_length then
-    for _, win in pairs(self.state.wins) do
-      self.labels = self:skip(win, self.labels)
+    -- Literal and fuzzy continuations depend on the text alone. A search
+    -- regex or custom mode can depend on the window (for example, \%#).
+    local mode = self.state.pattern.mode
+    local shared = mode == "exact"
+      or mode == "fuzzy"
+      or (mode == "search" and not self.state.pattern.skip:find("\\", 1, true))
+    local seen = {}
+    for _, win in ipairs(self.state.wins) do
+      local scope = shared and vim.api.nvim_win_get_buf(win) or win
+      if not seen[scope] then
+        self.labels = self:skip(win, self.labels)
+        seen[scope] = true
+      end
     end
   end
   -- Reassign ordinary labels each pass. A matcher can opt a result out

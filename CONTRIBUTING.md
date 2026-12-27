@@ -54,6 +54,27 @@ in `éx` the single-character match for `x` starts and ends at column 2.
 Treesitter supplies zero-based rows and an exclusive end. Its adapter makes
 that conversion before passing ranges to the rest of Flash.
 
+## Rendering a shared buffer
+
+By default the first eligible window owns a buffer range. For
+`search.window_labels`, the window ID scopes both range deduplication and
+the grouping of virtual text at a byte. The labeler already reserves keys
+by window and position. Check literal continuations once per buffer per
+update. Custom patterns and regexes with window atoms can need separate checks.
+
+The existing decoration provider updates live sessions in `on_start`.
+The session prepares marks once per changed view or input, then `on_win`
+replays only that window's marks if its buffer still matches. They expire
+after redraw. Hiding a session drops its lists and requests fresh screen
+lines. The default renderer clears the persistent marks it wrote to buffers.
+
+[Upstream #444](https://github.com/folke/flash.nvim/pull/444) proposed
+scoping namespaces to windows. The provider needs no namespace per window.
+On Neovim 0.12 and 0.13, ephemeral inline text is absent from the screen,
+so inline styles retain buffer ownership. Run
+`./scripts/test tests/search/windows_spec.lua` to check both paths with an
+attached UI, including the actual labels typed during operators.
+
 ## Find the right module and test
 
 All module paths below are relative to `lua/flash/`.

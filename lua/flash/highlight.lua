@@ -7,7 +7,24 @@ local M = {}
 ---@type table<number, table<number, boolean>>
 local marked = {}
 
-function M.clear(ns)
+---@class Flash.WindowDecorations
+---@field buf number
+---@field marks table[]
+
+-- Ephemeral marks live for one redraw. Invalidate the previous views as well
+-- as the new ones, including windows that just became excluded.
+---@param state Flash.State
+function M.clear(state)
+  if state.window_labels then
+    for win in pairs(state.decorations or {}) do
+      if (not state.visible or not state.cache:get(win)) and vim.api.nvim_win_is_valid(win) then
+        vim.api.nvim__redraw({ win = win, valid = false, flush = false })
+      end
+    end
+    state.decorations = nil
+    return
+  end
+  local ns = state.ns
   for buf in pairs(marked[ns] or {}) do
     if vim.api.nvim_buf_is_valid(buf) then
       vim.api.nvim_buf_clear_namespace(buf, ns, 0, -1)
@@ -16,7 +33,30 @@ function M.clear(ns)
   marked[ns] = nil
 end
 
-local function set_extmark(buf, ns, row, col, opts)
+-- on_win owns only the current window's redraw. Keep searching, formatting
+-- and all position calculations outside this callback.
+---@param state Flash.State
+function M.draw(state, win, buf)
+  local view = state.decorations[win]
+  if view and view.buf == buf then
+    for _, mark in ipairs(view.marks) do
+      vim.api.nvim_buf_set_extmark(buf, state.ns, mark[1], mark[2], mark[3])
+    end
+  end
+end
+
+local function set_extmark(state, win, buf, row, col, opts)
+  if state.decorations then
+    local view = state.decorations[win]
+    if not view then
+      view = { buf = buf, marks = {} }
+      state.decorations[win] = view
+    end
+    opts.ephemeral = true
+    table.insert(view.marks, { row, col, opts })
+    return
+  end
+  local ns = state.ns
   marked[ns] = marked[ns] or {}
   marked[ns][buf] = true
   vim.api.nvim_buf_set_extmark(buf, ns, row, col, opts)
@@ -67,7 +107,7 @@ function M.backdrop(state)
     -- we need to create a backdrop for each line because of the way
     -- extmarks priority rendering works
     for line = from[1], to[1] do
-      set_extmark(buf, state.ns, line - 1, line == from[1] and from[2] or 0, {
+      set_extmark(state, win, buf, line - 1, line == from[1] and from[2] or 0, {
         hl_group = state.opts.highlight.groups.backdrop,
         end_row = line == to[1] and line - 1 or line,
         hl_eol = line ~= to[1],
@@ -82,13 +122,21 @@ end
 ---@param state Flash.State
 function M.cursor(state)
   for _, win in ipairs(state.wins) do
-    vim.api.nvim__redraw({ cursor = true, win = win })
+    local opts = { cursor = true, win = win }
+    if state.window_labels then
+      opts.valid = false
+      opts.flush = false
+    end
+    vim.api.nvim__redraw(opts)
   end
 end
 
 ---@param state Flash.State
 function M.update(state)
-  M.clear(state.ns)
+  M.clear(state)
+  if state.window_labels then
+    state.decorations = {}
+  end
 
   if state.opts.highlight.backdrop then
     M.backdrop(state)
@@ -127,7 +175,7 @@ function M.update(state)
 
   local target = state.target
 
-  ---@type table<string, {buf: number, row: number, col: number, text:string[][]}>
+  ---@type table<string, {win: number, buf: number, row: number, col: number, text:string[][]}>
   local extmarks = {}
 
   ---@param match Flash.Match
@@ -166,7 +214,7 @@ function M.update(state)
     end
     if match.label == "" then
       -- when empty label, highlight the position
-      set_extmark(buf, state.ns, row, col, {
+      set_extmark(state, match.win, buf, row, col, {
         hl_group = hl_group,
         end_row = row,
         end_col = end_col(buf, row, col),
@@ -176,8 +224,8 @@ function M.update(state)
     else
       -- Nested ranges can place multiple labels at one byte. Build a single
       -- virtual-text mark there so each label remains visible.
-      local key = buf .. ":" .. row .. ":" .. col
-      extmarks[key] = extmarks[key] or { buf = buf, row = row, col = col, text = {} }
+      local key = (state.decorations and match.win or buf) .. ":" .. row .. ":" .. col
+      extmarks[key] = extmarks[key] or { win = match.win, buf = buf, row = row, col = col, text = {} }
       local text = state.opts.label.format({
         state = state,
         match = match,
@@ -200,7 +248,7 @@ function M.update(state)
     end
 
     if highlight then
-      set_extmark(buf, state.ns, match.pos[1] - 1, match.pos[2], {
+      set_extmark(state, match.win, buf, match.pos[1] - 1, match.pos[2], {
         end_row = match.end_pos[1] - 1,
         end_col = end_col(buf, match.end_pos[1] - 1, match.end_pos[2]),
         hl_group = target
@@ -224,7 +272,7 @@ function M.update(state)
   end
 
   for _, extmark in pairs(extmarks) do
-    set_extmark(extmark.buf, state.ns, extmark.row, extmark.col, {
+    set_extmark(state, extmark.win, extmark.buf, extmark.row, extmark.col, {
       virt_text = extmark.text,
       virt_text_pos = style,
       strict = false,
