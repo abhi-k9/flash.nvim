@@ -1,5 +1,5 @@
 *flash.nvim.txt*                                               flash.nvim docs
-                                   For Neovim    Last change: 2026 December 20
+                                   For Neovim    Last change: 2026 December 26
 
 ==============================================================================
 Table of Contents                               *flash.nvim-table-of-contents*
@@ -106,6 +106,20 @@ setup, pass the same table to `require("flash").setup()`. For a single mapping,
 pass overrides directly to the command, for example `require("flash").jump({
 search = { multi_window = false } })`.
 
+When two splits show the same text, a shared label jumps to the first eligible
+window, usually the current one. To choose the split as well as the text,
+enable separate labels for each window.
+
+>lua
+    require("flash").setup({ search = { window_labels = true } })
+<
+
+Type `s`, part of the target, then the label in the split you want. Splits
+share the available keys, so type more text if a target has no label. This
+works with overlay, end-of-line and right-aligned labels. Inline text affects
+window layout and keeps shared labels, including the default Treesitter range
+labels.
+
 Default Settings ~
 
 >lua
@@ -118,6 +132,8 @@ Default Settings ~
       search = {
         -- search/jump in all windows
         multi_window = true,
+        -- Give each window its own labels when several splits show the same buffer.
+        window_labels = false,
         -- search direction
         forward = true,
         -- when `false`, find only matches in the given direction
