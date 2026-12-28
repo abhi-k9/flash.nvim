@@ -178,8 +178,8 @@ describe("search", function()
     })
     -- Position alone cannot distinguish these ranges. Navigate from the
     -- middle match to check that both ends participate in finding its index.
-    local matches = mm:get()
-    assert.same(matches[3], mm:find({ match = matches[2] }))
-    assert.same(matches[1], mm:find({ match = matches[2], forward = false }))
+    local ranges = mm:get()
+    assert.same(ranges[3], mm:find({ match = ranges[2] }))
+    assert.same(ranges[1], mm:find({ match = ranges[2], forward = false }))
   end)
 end)

@@ -492,8 +492,9 @@ function M:loop(opts)
   -- User actions and matchers can raise while the prompt is open. Always
   -- unregister this session from redraws before propagating the failure.
   local ok, err = xpcall(function()
-    while self:step(opts) do
-    end
+    repeat
+      local more = self:step(opts)
+    until not more
   end, debug.traceback)
   self:hide()
   Prompt.hide()
