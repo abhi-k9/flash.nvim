@@ -1,5 +1,5 @@
 *flash.nvim.txt*                                               flash.nvim docs
-                                   For Neovim    Last change: 2026 December 26
+                                   For Neovim    Last change: 2026 December 27
 
 ==============================================================================
 Table of Contents                               *flash.nvim-table-of-contents*
@@ -431,6 +431,8 @@ SEARCH AND CHARACTER MOTIONS ~
     that direction, or `F` or `,` to go back. After `Fx`, `f` repeats the
     backward search. The same lowercase/uppercase rule applies to `t` and `T`
     while the motion is active. Press `<Esc>` to clear its highlights.
+    Cancelling a new motion before entering a character leaves the previous
+    search available to `;` and `,`.
 - **Repeat an edit.** After `df:`, move to another line and press `.` to
     delete through the next colon there. With `modes.char.multi_line = false`,
     the repeated edit stays on that line.

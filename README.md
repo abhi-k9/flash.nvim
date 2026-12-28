@@ -402,6 +402,8 @@ once you have typed two characters.
   that direction, or `F` or `,` to go back. After `Fx`, `f` repeats the
   backward search. The same lowercase/uppercase rule applies to `t` and `T`
   while the motion is active. Press `<Esc>` to clear its highlights.
+  Cancelling a new motion before entering a character leaves the previous
+  search available to `;` and `,`.
 - **Repeat an edit.** After `df:`, move to another line and press `.` to
   delete through the next colon there. With `modes.char.multi_line = false`,
   the repeated edit stays on that line.

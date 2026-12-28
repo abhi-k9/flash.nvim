@@ -80,6 +80,16 @@ describe("char", function()
     end
   end
 
+  it("repeats the previous find after cancelling a backward till", function()
+    set("ax b x")
+    vim.api.nvim_feedkeys("fx", "mx", false)
+    assert.same({ 1, 1 }, vim.api.nvim_win_get_cursor(0))
+    vim.api.nvim_feedkeys(vim.keycode("T<Esc>"), "mx", false)
+    assert.is_false(Char.visible())
+    vim.api.nvim_feedkeys(";", "mx", false)
+    assert.same({ 1, 5 }, vim.api.nvim_win_get_cursor(0))
+  end)
+
   it("uses each target character in a macro with two till motions", function()
     set("aa: bb; cc: dd;")
     local previous = vim.fn.getreginfo("q")
@@ -115,6 +125,19 @@ describe("char", function()
       vim.api.nvim_buf_set_lines(1, 0, -1, false, lines)
       vim.api.nvim_win_set_cursor(0, { 1, 0 })
     end
+
+    it("does not mistake a second jump in the same batch for a scroll rewind", function()
+      setup_multiline()
+      vim.api.nvim_feedkeys("fqf", "mx", false)
+      assert.same({ 4, 0 }, vim.api.nvim_win_get_cursor(0))
+      assert.is_true(vim.wait(500, function()
+        return not Char.jumping
+      end))
+      assert.is_nil(Char.scroll_target)
+      vim.api.nvim_win_set_cursor(0, { 5, 0 })
+      vim.api.nvim_exec_autocmds("CursorMoved", { buffer = 1 })
+      assert.is_false(Char.visible())
+    end)
 
     it("keeps char mode active during smooth scroll animation to target", function()
       setup_multiline()

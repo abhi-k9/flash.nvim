@@ -147,11 +147,15 @@ function M.setup()
     end
   end
 
+  local jump_id = 0
   local char_keys = {} ---@type table<string, boolean>
   for _, key in ipairs({ "f", "F", "t", "T", ";", "," }) do
     if keys[key] then
       char_keys[vim.keycode(keys[key])] = true
       local function jump()
+        -- Repeats can reuse the same state before the previous callback runs.
+        jump_id = jump_id + 1
+        local id = jump_id
         M.jumping = true
         M.scroll_target = nil
         local autohide = Config.get("char").autohide or vim.fn.reg_executing() ~= ""
@@ -173,7 +177,7 @@ function M.setup()
         local state = M.state
         local to = vim.api.nvim_win_is_valid(win) and vim.api.nvim_win_get_cursor(win) or nil
         vim.schedule(function()
-          if state ~= M.state then
+          if id ~= jump_id or state ~= M.state then
             return
           end
           M.jumping = false
@@ -272,6 +276,7 @@ function M.actions(motion)
 end
 
 function M.jump(key)
+  local previous_motion = M.motion
   local parsed = M.parse(key)
   if not M.motion then
     return
@@ -288,6 +293,8 @@ function M.jump(key)
     if char then
       M.char = char
     else
+      -- Keep the previous motion paired with its character for ; and ,.
+      M.motion = previous_motion
       return M.state:hide()
     end
   end
